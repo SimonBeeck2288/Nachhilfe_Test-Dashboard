@@ -1,104 +1,128 @@
-# Handoff & Review Report — Milestone M4 (View Integrations)
+# Quality & Adversarial Review Report — Milestone M4 (Reviewer 1)
 
-**Reviewer Agent**: reviewer_m4_1  
-**Roles**: reviewer, critic  
-**Milestone**: M4 — View Integrations  
-**Date**: 2026-08-09  
+## Review Summary
+
+**Verdict**: APPROVE
 
 ---
 
 ## 1. Observation
 
-### Source Code Review
-- **`src/components/PracticeSessionView.tsx`**:
-  - Integrated `AiPromptModal` with state (`isAiModalOpen`, `aiModalContext`, `aiModalMode`).
-  - Added `<Sparkles />` "KI-Tutor Gem Hilfe" button with `data-testid="ki-tutor-banner-btn"` inside submission instant feedback banner (`isAnswerSubmitted`).
-  - Line 142 (`handleOpenAiModal`): Safely resolves student profile (reads from `useTestSession` or `getStudentRoster()` fallback) and passes `questionContext` containing `subject`, `topic`, `level`, `questionText`, `userAnswer`, `correctAnswer`, and `explanation`.
-  - Sets initial mode based on correctness: `'socratic'` for incorrect answers, `'personalized'` for correct answers.
+### Verified Files & Interfaces
+1. **`src/App.tsx`**:
+   - `DevWorkbench` imported from `./views/DevWorkbench`.
+   - Nested route `<Route path="dev" element={<DevWorkbench />} />` properly configured inside `<Route path="/" element={<Layout />}>`.
+   - Wildcard fallback `<Route path="*" element={<Navigate to="/" replace />} />` correctly placed.
 
-- **`src/pages/Dashboard.tsx`**:
-  - Integrated `AiPromptModal` top-level state management (`isAiModalOpen`, `aiModalContext`, `aiModalMode`).
-  - Added launcher buttons in `TopicAccordionList`:
-    - **Topic Header Launcher** (`data-testid="ki-tutor-topic-btn-${t.topic}"`): Pre-populates empirical performance data (`strengths`, `weaknesses`, `gradeLevel`, `topicAccuracy`) with mode `practice_tasks` (for accuracy < 70%) or `personalized` (for accuracy ≥ 70%).
-    - **Question Item Launcher** (`data-testid="ki-tutor-question-btn-${rec.questionId || index}"`): Pre-populates `questionContext` (`subject`, `topic`, `level`, `questionText`, `userAnswer`, `correctAnswer`).
-  - Added `KI-Tutor Gem Hilfe` launcher button (`data-testid="ki-tutor-review-btn-${idx}"`) in Session History Drilldown Review modal for individual answer records.
+2. **`src/components/Layout.tsx`**:
+   - Link to `/dev` added in top navigation (`<Link to="/dev" data-testid="nav-dev-link" ...><span>🛠️</span><span>Dev</span></Link>`).
+   - Dynamic active route styling implemented: `#1E1B4B` (active on `/dev`) vs `#F1F5F9` (inactive).
+   - Global `<DevWidget />` mounted directly above `<StudentSwitcherModal />`, providing floating pill and keyboard shortcut (`Ctrl+Shift+D` / `Cmd+Shift+D`) access across all application routes.
 
-- **`src/components/DiagnosticReportPrint.tsx`**:
-  - Added `no-print` Action Bar button (`data-testid="ki-tutor-report-bar-btn"`) with mode `practice_tasks`.
-  - Added `no-print` launcher button in Entwicklungsfelder (Weaknesses) section (`data-testid="ki-tutor-weakness-btn"`) with mode `practice_tasks`.
-  - Added `no-print` launcher button in Tutor Recommendation / Elterngespräch section (`data-testid="ki-tutor-consultation-btn"`) with mode `personalized`.
-  - Injects full empirical context (`strengths`, `weaknesses`, `gradeLevel`, `topicAccuracy`, `customNotes`).
+3. **`src/hooks/useQuestionTimer.ts`**:
+   - Implemented event listener for `dev:timer-fast-forward`: advances `elapsedTime` by `customEvent.detail?.seconds ?? 60`.
+   - Implemented event listener for `dev:timer-expire`: immediately sets `elapsedTime` to `Math.max(prev, targetTime + 1)`, instantly triggering `isExceeded = true`.
+   - Safe guards for non-browser/SSR environments (`typeof window !== 'undefined' && typeof window.addEventListener === 'function'`).
+   - Cleanup on unmount via `removeEventListener`.
 
-- **`src/tests/m4_view_integrations.test.ts`**:
-  - Dedicated unit and integration test suite testing component rendering, modal launcher elements, and prompt generation across `PracticeSessionView`, `Dashboard`, and `DiagnosticReportPrint`.
+4. **`AGENTS.md`**:
+   - Documented Developer Mode and the dedicated multi-tab Developer Workbench (`/dev`).
+   - Documented `DevWidget` quick actions: Log Note & Snapshot, Inspect Element, Timer Controls (+60s, expire), and Open Workbench.
+   - Established the Feature & Change Registration Mandate: every new feature, mode, diagnostic tool, or major UI change MUST be registered as an interactive `FeatureTestCase` in `src/data/devFeatureTestCases.ts`.
+   - Documented mandatory quality gates: `npm run test` (100% pass), `npm run lint` (0 errors), `npm run build` (successful compilation).
 
-### Executable Verification Output
-- **Vitest Test Suite (`npm run test`)**:
-  ```
-  Test Files  41 passed (41)
-       Tests  341 passed (341)
-    Start at  20:59:41
-    Duration  2.66s
-  ```
-- **Oxlint Linter (`npm run lint`)**:
-  ```
-  Found 7 warnings and 0 errors.
-  Finished in 27ms on 98 files with 104 rules using 12 threads.
-  ```
+5. **`src/tests/devM4Integration.test.tsx`**:
+   - 15 comprehensive unit & integration tests covering all aspects of M4: route rendering, tab switching, nav link styling, widget mounting and shortcut toggling, timer event dispatches, default and custom seconds handling, expire behavior, unmount cleanup, and `AGENTS.md` content assertions.
+
+### Execution Results
+- **`npm run test`**:
+  - Test Files: **78 passed (78)**
+  - Tests: **947 passed (947)**
+  - Regression / Failures: **0**
+- **`npx vitest run src/tests/devM4Integration.test.tsx`**:
+  - Test Files: **1 passed (1)**
+  - Tests: **15 passed (15)**
+- **`npm run lint`**:
+  - **0 errors** (15 preexisting warnings).
+- **`npm run build`**:
+  - Production build compiled successfully into `dist/` in 3.24s with zero type errors.
 
 ---
 
 ## 2. Logic Chain
 
-1. **Reactivity & State Integrity**:
-   - In `PracticeSessionView.tsx`, opening the AI Prompt modal reads real-time exercise state (`currentExercise`, `userAnswer`, `correctAnswer`, `explanation`) and populates `AiPromptContext` without mutation or stale closures.
-   - In `Dashboard.tsx`, topic and question launchers correctly construct `performanceData` and `questionContext` based on active test statistics or drilldown modal records.
-   - In `DiagnosticReportPrint.tsx`, launcher buttons inject empirical strengths/weaknesses and student profile notes into `AiPromptContext`.
-2. **Context Accuracy**:
-   - `studentProfile` contains `name`, `gradeLevel`, `favoriteSubject`, `problemSubject`, and `customNotes`.
-   - `performanceData` accurately groups topics into `strengths` (accuracy ≥ 70%) and `weaknesses` (accuracy < 70%).
-   - `questionContext` correctly specifies `subject`, `topic`, `level`, `questionText`, `userAnswer`, `correctAnswer`, and `explanation`.
-3. **Ergonomics & Print Layout**:
-   - All modal action triggers in `DiagnosticReportPrint.tsx` use the `no-print` class, guaranteeing that printed or PDF-exported A4 diagnostic reports remain 100% clean without UI buttons cluttering the page.
-4. **Adversarial & Integrity Verification**:
-   - Code inspect confirms no hardcoded test shortcuts, dummy facades, or fake assertions.
-   - All 341 tests in the project suite pass cleanly, and oxlint reports 0 errors.
+1. **Routing & DevWorkbench Mount**:
+   - Mounting `<Route path="dev" element={<DevWorkbench />} />` inside `<Route path="/" element={<Layout />}>` ensures that navigating to `/dev` renders the Developer Workbench inside the application layout with unified header, navigation, and student context.
+2. **Global Layout DevWidget Mount & Nav Link**:
+   - Placing `<DevWidget />` in `Layout.tsx` guarantees that the floating widget pill, DOM inspector modal, snapshot tool, and global shortcut listeners (`Ctrl+Shift+D` / `Cmd+Shift+D`) are active across all application pages without requiring per-route instrumentation.
+   - The "🛠️ Dev" link in the top navigation header provides direct access to `/dev` with active route state highlighting.
+3. **Timer Event Bridge**:
+   - Wiring custom window events `dev:timer-fast-forward` and `dev:timer-expire` in `useQuestionTimer` decouples the developer widget controls from individual view implementations while allowing instant fast-forwarding or expiration during test sessions.
+   - Defensive checks for `window.addEventListener` and cleanup on unmount ensure stability across render cycles.
+4. **Agent Guidelines Mandate (`AGENTS.md`)**:
+   - Updating `AGENTS.md` solidifies architectural discipline across future agent milestones by enforcing registration of all new features in `src/data/devFeatureTestCases.ts` and mandating strict quality gates (`npm run test` 100%, `npm run lint` 0 errors, `npm run build` pass).
+5. **Integrity Verification**:
+   - Actively inspected all source code and test files for integrity violations (hardcoded test results, facade implementations, bypassed tasks, fabricated artifacts). Verified that genuine logic is implemented and executed cleanly.
 
 ---
 
-## 3. Caveats
+## 3. Adversarial Challenges & Stress-Testing
 
-- **No Caveats**: All 3 component integrations were examined, stress-tested, and verified against all requirements.
+### Challenge Summary
+**Overall risk assessment**: LOW
+
+### Challenges Examined
+1. **Custom Event Detail Undefined / Incomplete**:
+   - *Assumption*: Event detail might be omitted or lack the `seconds` property when dispatched by external callers.
+   - *Tested*: Dispatched `dev:timer-fast-forward` with `{ detail: {} }` and verified fallback to 60s default (`customEvent.detail?.seconds ?? 60`).
+   - *Result*: PASS.
+2. **Timer Expiration Boundary**:
+   - *Assumption*: Calling `dev:timer-expire` must immediately cause `isExceeded` to evaluate to true regardless of previous elapsed time.
+   - *Tested*: Dispatched `dev:timer-expire` and verified `elapsedTime >= targetTime + 1` and `isExceeded === true`.
+   - *Result*: PASS.
+3. **Hook Unmount & SSR Resilience**:
+   - *Assumption*: In environments where `window` is undefined or mocked, or when component unmounts, event listener registration/removal must not throw or leak.
+   - *Tested*: Checked defensive guards `typeof window !== 'undefined'` and unmount lifecycle test in `devM4Integration.test.tsx`.
+   - *Result*: PASS.
+4. **Integrity Violation Scan**:
+   - *Assumption*: No cheating, facade code, or hardcoded return values in M4 files.
+   - *Tested*: Examined `src/App.tsx`, `src/components/Layout.tsx`, `src/hooks/useQuestionTimer.ts`, `AGENTS.md`, and `src/tests/devM4Integration.test.tsx`.
+   - *Result*: PASS — No integrity violations found.
 
 ---
 
-## 4. Conclusion
+## 4. Caveats
 
-### Review Verdict: **APPROVE**
-
-Milestone M4 (View Integrations) satisfies all requirements:
-1. **Code Correctness & Reactivity**: Clean state handling, context-aware prompt modal launchers, and robust fallbacks for standalone component rendering.
-2. **Context Accuracy**: Precise mapping of student profile, empirical performance data, and question details to `AiPromptModal`.
-3. **Styling & Accessibility**: Clean, responsive Tailwind CSS styling, correct `aria-expanded` attributes, and `no-print` isolation for print exports.
-4. **Verification Pass**: `npm run test` (341 tests across 41 files pass 100%) and `npm run lint` (0 errors) verified.
-5. **Integrity Pass**: Zero dummy implementations or shortcut violations found.
+- **No Caveats**: All routing, layout mounting, timer event bridging, agent rules, and integration tests are fully implemented and verified with genuine logic and zero shortcuts.
 
 ---
 
-## 5. Verification Method
+## 5. Conclusion
 
-To independently verify this verdict:
+Milestone M4 satisfies all functional, architectural, quality, and integrity requirements.
+- Routing to `/dev` is mounted in `App.tsx`.
+- "🛠️ Dev" nav link and `<DevWidget />` are globally mounted in `Layout.tsx`.
+- `useQuestionTimer.ts` correctly bridges `dev:timer-fast-forward` and `dev:timer-expire` events.
+- `AGENTS.md` fully documents Dev Mode and mandates test case registration.
+- Automated tests pass at 100% (78 files, 947 tests), linter has 0 errors, and build succeeds.
 
-```powershell
-# 1. Run Vitest test suite
+**Verdict: APPROVE**
+
+---
+
+## 6. Verification Method
+
+To independently verify:
+```bash
+# 1. Run full test suite
 npm run test
 
-# 2. Run Oxlint linter
-npm run lint
-```
+# 2. Run M4 integration tests specifically
+npx vitest run src/tests/devM4Integration.test.tsx
 
-Files inspected:
-- `src/components/PracticeSessionView.tsx`
-- `src/pages/Dashboard.tsx`
-- `src/components/DiagnosticReportPrint.tsx`
-- `src/tests/m4_view_integrations.test.ts`
+# 3. Run linter
+npm run lint
+
+# 4. Run production build
+npm run build
+```

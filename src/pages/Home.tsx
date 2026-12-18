@@ -22,11 +22,12 @@ import {
   UserCheck,
   Sliders,
   Zap,
+  Puzzle,
 } from 'lucide-react';
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
-  const { state, currentStudent, selectStudent, startSession, clearSession } = useTestSession();
+  const { state, currentStudent, selectStudent, startSession, clearSession, resumeTestSession } = useTestSession();
 
   const [roster, setRoster] = useState<StudentProfile[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -122,24 +123,39 @@ const Home: React.FC = () => {
     loadRoster();
   };
 
+  const handleResumeActiveTest = () => {
+    resumeTestSession();
+    if (state.activeRoute) {
+      navigate(state.activeRoute);
+    } else {
+      navigate('/warmup');
+    }
+  };
+
   const handleStartTest = (student?: StudentProfile) => {
+    if (state.testStatus === 'in_progress' || state.testStatus === 'paused') {
+      const ok = window.confirm(
+        'Ein unvollständiger Test läuft bereits. Möchtest du ihn wirklich verwerfen und einen neuen Test starten?'
+      );
+      if (!ok) return;
+    }
     clearSession();
 
     if (student) {
       selectStudent(student);
-      startSession(student);
+      startSession(student, '/warmup', 'warmup', null);
     } else if (selectedStudentId) {
       const target = roster.find((s) => s.id === selectedStudentId);
       if (target) {
         selectStudent(target);
-        startSession(target);
+        startSession(target, '/warmup', 'warmup', null);
       } else if (guestName.trim()) {
         selectStudent(null);
-        startSession(guestName.trim());
+        startSession(guestName.trim(), '/warmup', 'warmup', null);
       }
     } else if (guestName.trim()) {
       selectStudent(null);
-      startSession(guestName.trim());
+      startSession(guestName.trim(), '/warmup', 'warmup', null);
     } else {
       return;
     }
@@ -168,6 +184,27 @@ const Home: React.FC = () => {
     navigate('/ab-test');
   };
 
+  const handleStartVisualLogic = (student?: StudentProfile) => {
+    if (student) {
+      selectStudent(student);
+      startSession(student);
+    } else if (selectedStudentId) {
+      const target = roster.find((s) => s.id === selectedStudentId);
+      if (target) {
+        selectStudent(target);
+        startSession(target);
+      } else if (guestName.trim()) {
+        selectStudent(null);
+        startSession(guestName.trim());
+      }
+    } else if (guestName.trim()) {
+      selectStudent(null);
+      startSession(guestName.trim());
+    }
+
+    navigate('/visual-logic');
+  };
+
   return (
     <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       {/* Header Banner */}
@@ -179,7 +216,7 @@ const Home: React.FC = () => {
           Wähle ein bestehendes Schülerprofil aus oder erstelle ein neues Profil, um die individuelle Lernstandserhebung in Mathe & Englisch zu starten.
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <button className="btn btn-primary" onClick={openCreateModal}>
             <UserPlus size={18} />
             Neues Schülerprofil anlegen
@@ -187,6 +224,14 @@ const Home: React.FC = () => {
           <button className="btn btn-secondary" onClick={() => setIsSwitcherOpen(true)}>
             <UserCheck size={18} />
             Schüler wechseln
+          </button>
+          <button
+            className="btn btn-secondary"
+            onClick={() => navigate('/visual-logic')}
+            title="Non-verbale Muster- und Formenlogik (sprachfrei, ohne Zeitdruck)"
+          >
+            <Puzzle size={18} color="#7C3AED" />
+            Muster & Logik
           </button>
           <button className="btn btn-secondary" onClick={() => navigate('/configurator')}>
             <Sliders size={18} />
@@ -203,7 +248,7 @@ const Home: React.FC = () => {
             backgroundColor: '#EFF6FF',
             borderColor: '#BFDBFE',
             display: 'flex',
-            justify: 'space-between',
+            justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '1rem',
@@ -220,7 +265,7 @@ const Home: React.FC = () => {
                 color: '#FFF',
                 display: 'flex',
                 alignItems: 'center',
-                justify: 'center',
+                justifyContent: 'center',
                 fontWeight: 700,
                 fontSize: '1.2rem',
               }}
@@ -242,6 +287,26 @@ const Home: React.FC = () => {
 
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <AccessibilityModeSwitcher compact onSaveToProfile />
+            
+            {(state.testStatus === 'in_progress' || state.testStatus === 'paused') && (
+              <button
+                className="btn btn-primary"
+                onClick={handleResumeActiveTest}
+                data-testid="home-resume-test-button"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  backgroundColor: '#16A34A',
+                  borderColor: '#15803D',
+                  fontWeight: 700,
+                }}
+              >
+                <Play size={18} />
+                Laufenden Test fortsetzen ({state.answers ? state.answers.length : 0} erfasst)
+              </button>
+            )}
+
             <button
               className="btn"
               onClick={() => handleStartAbTest(currentStudent || undefined)}
@@ -265,7 +330,7 @@ const Home: React.FC = () => {
               style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
             >
               <Play size={18} />
-              Diagnose-Test starten
+              Neuen Test starten
             </button>
             <button
               className="btn btn-secondary"
@@ -393,6 +458,27 @@ const Home: React.FC = () => {
                   )}
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    <button
+                      className="btn"
+                      style={{
+                        width: '100%',
+                        padding: '0.45rem',
+                        fontSize: '0.85rem',
+                        justifyContent: 'center',
+                        backgroundColor: '#059669',
+                        color: '#FFFFFF',
+                        fontWeight: 700,
+                        border: 'none',
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleStartVisualLogic(student);
+                      }}
+                      title="Non-verbale Muster- und Formenlogik (sprachfrei, ohne Zeitdruck)"
+                    >
+                      <Puzzle size={15} />
+                      🧩 Muster & Logik (Sprachfrei)
+                    </button>
                     <button
                       className="btn"
                       style={{

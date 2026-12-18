@@ -1,11 +1,10 @@
-## 2026-08-06T23:41:52Z
-You are Challenger 2 for Milestone 2 (Vitest Suite Expansion & Verification).
-Working directory: c:/Users/beeck/git/repos/NachhilfeTest/.agents/challenger_m2_2
-
-Context: Read ORIGINAL_REQUEST.md, PROJECT.md, TEST_INFRA.md, and worker handoff at c:/Users/beeck/git/repos/NachhilfeTest/.agents/worker_m2/handoff.md.
+## 2026-08-23T20:16:00Z
+You are Challenger 2 for Milestone M2 (Global Floating Dev Widget, Inspector & Snapshot).
+Your working directory is .agents/challenger_m2_2.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
 Task:
-1. Stress test `math_dynamic_expansion.test.ts` and `intermission_modal_expansion.test.ts` for boundary conditions, numeric tolerances, and timer mock mechanics.
-2. Run `npm run test` and `npm run lint`.
-3. Render verdict (APPROVE or REQUEST_CHANGES) and write report to c:/Users/beeck/git/repos/NachhilfeTest/.agents/challenger_m2_2/handoff.md.
-4. Notify parent via send_message.
+1. Adversarially verify `DevWidget.tsx` and `DevNoteModal.tsx`.
+2. Test dragging boundaries (clamping at window edges), state transitions (expand, collapse, modal open/close), timer event dispatch (`dev:timer-fast-forward`, `dev:timer-expire`), markdown preview rendering, and note persistence + clipboard copy integration.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Report your empirical findings to .agents/challenger_m2_2/handoff.md and report back.

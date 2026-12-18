@@ -1,47 +1,52 @@
-## 2026-08-09T18:53:02Z
-You are Worker M2: AI Prompt Engine & Unit Tests Implementer.
-Your working directory is `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m2`.
-Write your changes report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m2\changes.md` and handoff report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m2\handoff.md`.
+## 2026-08-23T20:11:50Z
 
-First, read `c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md` (R2) and Explorer 3's handoff report at `c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_3\handoff.md`.
-
-Your task:
-1. Create `src/utils/aiPromptGenerator.ts`:
-   - Export `PromptMode` type: `'socratic' | 'personalized' | 'practice_tasks'`.
-   - Export `AiPromptContext` interface:
-     - `studentProfile`: `Partial<StudentProfile>` (`name`, `gradeLevel`, `hobbies`, `learningPreferences`, `customNotes`)
-     - `performanceData?: { strengths?: string[]; weaknesses?: string[]; topicAccuracy?: Record<string, number>; gradeLevel?: number; }`
-     - `questionContext?: { subject?: 'math' | 'english'; topic?: string; level?: number; questionText?: string; userAnswer?: string; correctAnswer?: string; explanation?: string; }`
-   - Export `generateGeminiPrompt(mode: PromptMode, context: AiPromptContext): string`:
-     - Compiles rich structured German prompts for Google Gemini Gem.
-     - 3 modes:
-       1. `'socratic'`: 🎓 Sokratische Hilfestellung (step-by-step guidance without giving direct answers).
-       2. `'personalized'`: 💡 Personalisierte Erklärung (concept explanation with analogies based on student hobbies & preferred learning style).
-       3. `'practice_tasks'`: 📝 3 Neue Übungsaufgaben (3 custom practice exercises matching topic, difficulty level, and student hobbies).
-     - Inject 3 data sources into prompt:
-       a. Personality (hobbies, learning preferences, custom notes).
-       b. Empirical performance (strengths, weaknesses, topic accuracy).
-       c. Question context (subject, topic, level, question text, user wrong answer, explanation).
-     - Gracefully handle missing/empty data fields (e.g. default fallback values when hobbies or performance data are absent).
-   - Export URL helper functions:
-     - `buildGeminiGemUrl(): string` -> returns `https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing`
-     - `buildChatGPTUrl(prompt: string): string` -> returns `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`
-     - `buildHuggingChatUrl(prompt: string): string` -> returns `https://huggingchat.co/chat?q=${encodeURIComponent(prompt)}`
-
-2. Create `src/tests/ai_prompt_generator.test.ts`:
-   - Comprehensive Vitest test suite covering:
-     - `generateGeminiPrompt` for all 3 prompt modes ('socratic', 'personalized', 'practice_tasks').
-     - Injection of personality (hobbies, learning preferences, customNotes).
-     - Injection of empirical performance (strengths, weaknesses, topic accuracy).
-     - Injection of question context (subject, topic, level, question text, user answer).
-     - Robust fallbacks for missing/empty profile or performance data.
-     - URL helpers (`buildGeminiGemUrl`, `buildChatGPTUrl`, `buildHuggingChatUrl`).
-
-3. Verify:
-   - Run `npm run test` (Vitest) and `npm run lint`.
-   - Ensure 100% of test files pass cleanly with 0 errors.
+You are Worker M2 for the Nachhilfe Test Dashboard Developer Workbench project.
+Your working directory is .agents/worker_m2.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md, /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md, and the M1 handoff at /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/worker_m1/handoff.md.
 
 MANDATORY INTEGRITY WARNING:
 DO NOT CHEAT. All implementations must be genuine. DO NOT hardcode test results, create dummy/facade implementations, or circumvent the intended task. A teamwork_preview_auditor will independently verify your work. Integrity violations WILL be detected and your work WILL be rejected.
 
-Write your handoff report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m2\handoff.md` including build, lint, and test output, and send a summary message back to the orchestrator.
+Scope & Task for Milestone M2:
+1. Create `src/hooks/useDevKeyboardShortcut.ts`:
+   - Custom hook that registers global keydown listener for `Ctrl+Shift+D` / `Cmd+Shift+D` (case-insensitive key === 'D' or 'd' with ctrlKey/metaKey and shiftKey).
+   - Toggles widget or calls a callback. Safe cleanup on unmount.
+2. Create `src/hooks/useDevDomInspector.ts`:
+   - Custom hook managing DOM element inspection mode.
+   - When active (`isInspecting: true`):
+     - Renders an overlay highlight box or attaches border outline to hovered element.
+     - Captures element tag name, class name, id, data-testid, and CSS selector path.
+     - On click: prevents default / stops propagation, exits inspect mode, and invokes `onElementSelect({ selector, tag, component, textSnippet })`.
+     - On Escape keydown: exits inspect mode cleanly.
+     - Full cleanup of all event listeners when unmounted or deactivated.
+3. Create `src/utils/devSnapshot.ts`:
+   - `captureScreenSnapshot()`: Uses `navigator.mediaDevices.getDisplayMedia` with `<canvas>` downsampling/compression (e.g. max width 1280, JPEG quality 0.7) and fallback handling when permission is denied or unsupported.
+   - `extractImageFromClipboard(event: ClipboardEvent)`: Reads image/png or image/jpeg blob from clipboard items and converts to data URL.
+   - `collectDomContext()`: Serializes current pathname, search params, viewport dimensions (`window.innerWidth`, `window.innerHeight`), userAgent, and any detected question metadata from DOM attributes (`data-question-id`, `data-question-topic`, `data-question-level`).
+4. Create `src/components/dev/DevNoteModal.tsx`:
+   - Modal component allowing creation/editing of `DevNote`.
+   - Fields: Title, Markdown Description (with toggleable live markdown preview), Category (`bug` | `feature` | `ux` | `question_content` | `performance` | `general`), Priority (`low` | `medium` | `high` | `critical`), Route / Component, Question metadata pre-fills.
+   - Snapshot section: Button to trigger screen capture, drag/paste dropzone for clipboard images, image preview thumbnail with clear button.
+   - Actions: "Save Note" (persists via `saveDevNote`), "Save & Copy Antigravity Prompt" (calls `generateAntigravityPrompt` and writes to clipboard), "Cancel".
+   - Accessible dialog with ARIA attributes, Escape key dismiss, backdrop click dismiss.
+5. Create `src/components/dev/DevWidget.tsx`:
+   - Floating collapsible and draggable developer widget.
+   - Collapsed state: Compact badge pill with icon ("🛠️ Dev") positioned by default at `bottom: 24px, left: 24px` with high z-index (z-50 / 9999).
+   - Draggable: Supports dragging across the screen via mouse/touch drag handlers with boundary clamping.
+   - Expanded state: Clean dev popup menu with buttons:
+     - 📸 "Note & Snapshot" (opens `DevNoteModal`)
+     - 🎯 "Inspect Element" (triggers `useDevDomInspector`)
+     - ⏱️ "Fast Forward (+60s)" (dispatches custom event `dev:timer-fast-forward` with `{ seconds: 60 }`)
+     - ⏱️ "Expire Timer" (dispatches custom event `dev:timer-expire`)
+     - 🚀 "Workbench (/dev)" (navigates to `/dev`)
+     - Close / minimize button.
+   - Mounts `DevNoteModal` when active.
+6. Create comprehensive test suites:
+   - `src/tests/DevWidget.test.tsx`: Tests rendering of collapsed pill, expand/collapse toggling, dragging events, keyboard shortcut trigger (`Ctrl+Shift+D`), quick actions triggering inspector, snapshot, and timer events.
+   - `src/tests/useDevDomInspector.test.ts`: Tests activation, hover outline creation, element click selection callback, Escape key cancel, listener cleanup.
+   - `src/tests/devSnapshot.test.ts`: Tests `collectDomContext`, clipboard image extraction, screen capture fallback handling.
+7. Run and verify:
+   - `npm run test` (must pass 100% of tests cleanly, zero regressions)
+   - `npm run lint` (0 errors)
+   - `npm run build` (successful compilation)
+8. Write your report to `.agents/worker_m2/handoff.md` and report back.

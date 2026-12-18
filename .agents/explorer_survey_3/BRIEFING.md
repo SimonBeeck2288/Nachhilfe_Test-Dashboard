@@ -1,49 +1,41 @@
-# BRIEFING — 2026-08-16T19:17:30Z
+# BRIEFING — 2026-08-23T20:04:35Z
 
 ## Mission
-Investigate existing UI components, accessibility patterns, sync/backup UI integration design, Vitest test suite setup, test utilities, mocks, and testing strategy (Tiers 1-4).
+Survey the test suite, test runners, Feature & Change Verification Matrix requirements, LocalStorage persistence & CRUD, markdown generators, and AGENTS.md workflow integration for the Developer Workbench.
 
 ## 🔒 My Identity
 - Archetype: explorer
-- Roles: UI & testing exploration, read-only investigation, test architecture & accessibility analysis
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_3
-- Original parent: a78e22a6-e27c-4d6c-8f14-78360ece9baa
-- Milestone: 01_survey_and_architecture
+- Roles: investigation, test suite analysis, requirements synthesis, report generation
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/explorer_survey_3
+- Original parent: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Milestone: Explorer Survey Phase
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT implement
-- Explore existing UI, modals, toasts, nav bar, test runner setup, accessibility, theme system
-- Provide UI integration design & comprehensive testing strategy for Sync & Backup
+- Read-only investigation — do NOT implement application code directly
+- Output structured analysis in `.agents/explorer_survey_3/handoff.md`
+- Report back to parent using `send_message`
 
 ## Current Parent
-- Conversation ID: a78e22a6-e27c-4d6c-8f14-78360ece9baa
-- Updated: 2026-08-16T19:17:30Z
+- Conversation ID: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Updated: 2026-08-23T20:02:16Z
 
 ## Investigation State
-- **Explored paths**:
-  - `src/components/Layout.tsx` (Top Navigation Bar, active student pill, modal mounts)
-  - `src/components/StudentSwitcherModal.tsx` (Roster list, profile form, safety alert, tag management)
-  - `src/components/TestConfigurator.tsx` (Topic matrix, duration, levels, accessibility)
-  - `src/components/AccessibilityModeSwitcher.tsx` (Compact pill & card view, preset & custom modes)
-  - `src/components/AiPromptModal.tsx` (3-mode tabs, toast feedback banner, sidecar launcher, ESC listener, ARIA)
-  - `src/utils/focusHelper.ts` (`focusAndPlaceCursorAtEnd` with `requestAnimationFrame`)
-  - `src/context/TestSessionContext.tsx` (`reducedSensory` html class binding, active session state)
-  - `src/index.css` (CSS tokens, print styles, `.reduced-sensory` rules)
-  - `src/utils/studentRoster.ts` & `src/utils/sessionHistory.ts` (Storage operations, timestamp records)
-  - `src/tests/*` (47 Vitest test suites, 405 tests passing)
+- **Explored paths**: `src/tests/`, `vite.config.ts`, `package.json`, `AGENTS.md`, `src/utils/sessionHistory.ts`, `src/utils/studentRoster.ts`, `src/utils/syncExportImport.ts`, `src/utils/aiPromptGenerator.ts`, `src/types/student.ts`, `src/types/history.ts`, `src/types/config.ts`, `src/context/TestSessionContext.tsx`, `src/App.tsx`, `src/components/Layout.tsx`, `src/data/questions.ts`.
 - **Key findings**:
-  - Recommended UI architecture: Dedicated `SyncBackupModal.tsx` with two tabs (JSON File Backup + GitHub Gist Cloud-Sync).
-  - Global triggers in `Layout.tsx` (Top Nav Bar), `StudentSwitcherModal.tsx` (footer), `Home.tsx`, and `Dashboard.tsx`.
-  - Rich user flows with Merge Preview & Conflict Resolution dialog (timestamp-based merge by `updatedAt` / `sessionId`).
-  - Comprehensive 4-Tier test strategy designed for schema validation, edge cases/network errors, UI integration, and real-world multi-device E2E journeys.
-- **Unexplored areas**: None within scope.
+  - Test suite has 61 test files with 682 tests passing cleanly in 13.01s.
+  - Oxlint runs in 24ms with 0 errors.
+  - Vite build runs in 2.16s with 0 errors.
+  - Established storage wrapper pattern in `studentRoster.ts` and `sessionHistory.ts` provides blueprint for `devStorage.ts` with `nachhilfe_dev_notes_v1` and `nachhilfe_dev_feature_tests_v1`.
+  - Feature test cases data structure and initial 6 core scenarios identified (`FT-ND-01`, `FT-AB-01`, `FT-LAB-01`, `FT-PRAC-01`, `FT-SYNC-01`, `FT-DEV-01`).
+  - Antigravity prompt generator functions (`generateAntigravityPrompt`, `generateFeatureFailurePrompt`, `generateBatchMarkdownReport`) mapped.
+  - AGENTS.md update requirements mapped (feature registration rule & zero regression mandates).
+- **Unexplored areas**: None for Explorer 3 scope.
 
 ## Key Decisions Made
-- Fully documented all UI patterns, accessibility requirements, user flows, and 4-tier test specifications in `analysis.md` and `handoff.md`.
+- Survey completed and detailed handoff report written to `.agents/explorer_survey_3/handoff.md`.
 
 ## Artifact Index
-- DISPATCH.md — Initial dispatch message
-- BRIEFING.md — Situational awareness
-- progress.md — Liveness heartbeat
-- analysis.md — Comprehensive UI, accessibility and testing survey
-- handoff.md — 5-Component self-contained handoff report
+- `.agents/explorer_survey_3/DISPATCH.md` — Initial dispatch message
+- `.agents/explorer_survey_3/BRIEFING.md` — Agent briefing & situational awareness
+- `.agents/explorer_survey_3/progress.md` — Progress tracker and heartbeat
+- `.agents/explorer_survey_3/handoff.md` — Comprehensive survey handoff report

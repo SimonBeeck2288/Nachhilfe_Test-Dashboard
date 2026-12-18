@@ -17,6 +17,32 @@ export const useQuestionTimer = (initialTargetTime: number = 45, isPaused: boole
     return () => clearInterval(interval);
   }, [isActive, isPaused]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return;
+    }
+
+    const handleFastForward = (e: Event) => {
+      const customEvent = e as CustomEvent<{ seconds?: number }>;
+      const secondsToAdd = customEvent.detail?.seconds ?? 60;
+      setElapsedTime((prev) => prev + secondsToAdd);
+    };
+
+    const handleExpire = () => {
+      setElapsedTime((prev) => Math.max(prev, targetTime + 1));
+    };
+
+    window.addEventListener('dev:timer-fast-forward', handleFastForward);
+    window.addEventListener('dev:timer-expire', handleExpire);
+
+    return () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('dev:timer-fast-forward', handleFastForward);
+        window.removeEventListener('dev:timer-expire', handleExpire);
+      }
+    };
+  }, [targetTime]);
+
   const resetTimer = useCallback((newTargetTime?: number) => {
     setElapsedTime(0);
     if (newTargetTime !== undefined) {

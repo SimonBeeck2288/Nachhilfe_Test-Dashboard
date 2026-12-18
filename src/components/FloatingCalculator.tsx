@@ -16,9 +16,11 @@ export const FloatingCalculator: React.FC<FloatingCalculatorProps> = ({ resetKey
 
   const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
 
-  // Auto-close and reset calculator when resetKey changes (e.g. question change)
+  // Auto-close and reset calculator only when resetKey changes between actual questions
   useEffect(() => {
-    if (resetKey !== undefined && prevResetKeyRef.current !== resetKey) {
+    if (prevResetKeyRef.current === undefined) {
+      prevResetKeyRef.current = resetKey;
+    } else if (resetKey !== undefined && prevResetKeyRef.current !== resetKey) {
       prevResetKeyRef.current = resetKey;
       setIsOpen(false);
       setDisplay('0');
@@ -26,8 +28,6 @@ export const FloatingCalculator: React.FC<FloatingCalculatorProps> = ({ resetKey
       setOperator(null);
       setWaitingForOperand(false);
       setExpression('');
-    } else if (resetKey !== undefined && prevResetKeyRef.current === undefined) {
-      prevResetKeyRef.current = resetKey;
     }
   }, [resetKey]);
 

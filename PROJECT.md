@@ -1,193 +1,119 @@
-# Project: NachhilfeTest Multi-Device Sync & Data Portability
+# Project: Playwright E2E Test Suite & Autonomous Browser Test Agent
 
 ## Architecture
-NachhilfeTest is a client-side React 19 / TypeScript / Vite single-page application for diagnostic tutoring tests. This project adds full multi-device synchronization and data portability through:
-1. **JSON File Export & Import**: Standardized, versioned JSON payload (`schemaVersion: 1`) allowing complete backup, schema validation, and selective/complete restoration of student profiles and session history records.
-2. **GitHub Gist Cloud Sync**: Serverless remote synchronization leveraging GitHub's REST API (`/gists`) with user-provided Personal Access Tokens (PAT), enabling private Gist creation, one-click push, pull, and conflict-free two-way synchronization.
-3. **Conflict Resolution & Merge Engine**: Deterministic Last-Write-Wins (LWW) based on ISO `updatedAt` timestamps for student profiles, field-level union for preferences/tags, and immutable chronological deduplication by `sessionId` for session histories.
-4. **Accessible UI Integration**: A dedicated `SyncBackupModal` dialog accessible from the top navigation bar (`Layout.tsx`), `StudentSwitcherModal.tsx`, `Home.tsx`, and `Dashboard.tsx`, featuring dark mode and reduced-sensory theme compatibility.
-
-```
-+-----------------------------------------------------------------------------------+
-|                                 User Interface                                    |
-|  +--------------------+  +----------------------+  +---------------------------+  |
-|  | Top Nav (Layout)   |  | StudentSwitcherModal |  | SyncBackupModal (Tabs)    |  |
-|  +---------+----------+  +----------+-----------+  +-------------+-------------+  |
-+------------|------------------------|----------------------------|----------------+
-             |                        |                            |
-             v                        v                            v
-+-----------------------------------------------------------------------------------+
-|                             Sync & Data Management                                |
-|  +-----------------------------+       +---------------------------------------+  |
-|  |     syncExportImport.ts     |       |            gistSync.ts                |  |
-|  |  - exportBackupPayload()    |       |  - pushToGist()                       |  |
-|  |  - importBackupPayload()    |       |  - pullFromGist()                     |  |
-|  +--------------+--------------+       +-------------------+-------------------+  |
-|                 |                                          |                      |
-|                 +-------------------+----------------------+                      |
-|                                     |                                             |
-|                                     v                                             |
-|                     +-------------------------------+                             |
-|                     |         syncMerge.ts          |                             |
-|                     |  - mergeStudentRosters()      |                             |
-|                     |  - mergeSessionHistories()    |                             |
-|                     +---------------+---------------+                             |
-|                                     |                                             |
-|                                     v                                             |
-|                     +-------------------------------+                             |
-|                     |      syncValidation.ts        |                             |
-|                     |  - validateSyncPayload()      |                             |
-|                     +---------------+---------------+                             |
-+-------------------------------------|---------------------------------------------+
-                                      v
-+-----------------------------------------------------------------------------------+
-|                        Storage & Remote Services                                  |
-|  +----------------------------+              +---------------------------------+  |
-|  | Local Storage Repositories |              |       GitHub REST API Client    |  |
-|  | - diagnostic_student_roster|              |       (https://api.github.com)  |  |
-|  | - diagnostic_session_history              | - createGist() / updateGist()   |  |
-|  | - diagnostic_gist_config   |              | - getGist() / validateToken()   |  |
-|  +----------------------------+              +---------------------------------+  |
-+-----------------------------------------------------------------------------------+
-```
-
----
+- **Framework & Core**: React 19, TypeScript, Vite 8, React Router DOM 7, Lucide Icons.
+- **Test Infrastructure**:
+  - Unit/Component Testing: Vitest with `happy-dom` (`src/**/*.test.{ts,tsx}`).
+  - E2E Browser Testing: Playwright (`@playwright/test`) running real Chromium instances across desktop, tablet, and mobile profiles (`e2e/*.spec.ts`).
+  - Autonomous Test Agent: Node/TypeScript CLI (`scripts/test-agent.ts` executed via `tsx`) utilizing Chromium browser automation with a goal-driven state machine.
+- **Data Flow & State Isolation**:
+  - Global State: `TestSessionContext` managing student session, diagnostic progress, and adaptive algorithms.
+  - Persistence: `localStorage` keys (`diagnostic_student_roster`, `diagnostic_session_history`, `nachhilfe_dev_notes_v1`, `nachhilfe_dev_feature_tests_v1`, `diagnosticSession`).
+  - Event Channels: `window.dispatchEvent(new CustomEvent('dev:timer-fast-forward', { detail: { seconds: 60 } }))` and `window.dispatchEvent(new CustomEvent('dev:timer-expire'))`.
+- **Developer Workbench Integration**:
+  - Route `/dev` (`src/views/DevWorkbench.tsx`) containing modular tab architecture.
+  - New Tab: "🤖 Test Agent" (`src/components/dev/tabs/TestAgentTab.tsx`) connected to test runner status, agent run reports, and automatic `DevNote` issue logging into Issue Hub.
 
 ## Feature Inventory
 | # | Feature | Description | Milestone | Source |
 |---|---------|-------------|-----------|--------|
-| F1 | Sync Data Types & Payload Schema | TypeScript interfaces for `SyncPayload`, `SyncMetadata`, `SyncConfig`, `MergeResult`, and `ValidationResult` with `schemaVersion: 1`. | M1 | ORIGINAL_REQUEST §R1 |
-| F2 | Runtime Schema Validator | Zero-dependency TypeScript validator validating JSON structure, required fields, type correctness, and sanitizing inputs against prototype pollution. | M1 | ORIGINAL_REQUEST §R1 |
-| F3 | JSON File Exporter | Generates and triggers browser download of `nachhilfe-backup-<date>.json` containing student roster and test session histories. | M1 | ORIGINAL_REQUEST §R1 |
-| F4 | JSON File Importer & Parser | Reads uploaded file, parses JSON, handles malformed/corrupted files gracefully, and extracts valid payloads. | M1 | ORIGINAL_REQUEST §R1 |
-| F5 | Timestamp Conflict Resolution | Merges remote/imported student rosters using `updatedAt` LWW comparison, preserving newer edits and merging tag arrays. | M1 | ORIGINAL_REQUEST §R1, §AC1 |
-| F6 | Session History Deduplication | Merges remote/imported session histories by `sessionId` with chronological descending sorting, ensuring zero loss of records. | M1 | ORIGINAL_REQUEST §R1, §AC1 |
-| F7 | GitHub Gist REST Client | HTTP client supporting private Gist creation (`POST /gists`), retrieval (`GET /gists/:id`), update (`PATCH /gists/:id`), and PAT validation. | M2 | ORIGINAL_REQUEST §R2 |
-| F8 | Secure Token & Config Storage | Secure storage of GitHub PAT and Gist ID in `localStorage['diagnostic_gist_config']` with token masking and sanitization. | M2 | ORIGINAL_REQUEST §R2 |
-| F9 | Gist Push Operation | Serializes local roster and history into JSON and uploads/updates the private Gist on GitHub. | M2 | ORIGINAL_REQUEST §R2 |
-| F10 | Gist Pull & Merge Operation | Fetches remote Gist JSON, validates schema, merges with local storage via `syncMerge`, and persists updated data. | M2 | ORIGINAL_REQUEST §R2 |
-| F11 | Network Resilience & Error Handling | Maps network errors (401 invalid token, 403 rate limit, 404 not found, offline) to user-friendly messages without app crashes. | M2 | ORIGINAL_REQUEST §R2, §AC2 |
-| F12 | Sync & Backup Modal (`SyncBackupModal`) | Accessible modal dialog with tabbed interface: JSON File Backup (Export/Import) and GitHub Gist Cloud Sync (Setup/Push/Pull). | M3 | ORIGINAL_REQUEST §R3 |
-| F13 | Merge Preview & Confirmation UI | Displays summary of incoming vs existing students/sessions before applying import/pull changes. | M3 | ORIGINAL_REQUEST §R3 |
-| F14 | Navigation & Switcher UI Integration | Triggers for Sync modal in Top Navigation bar (`Layout.tsx`), `StudentSwitcherModal.tsx` footer, and `Home.tsx` / `Dashboard.tsx`. | M3 | ORIGINAL_REQUEST §R3 |
-| F15 | Accessibility & Theme Compliance | Keyboard navigation (Escape, Tab focus trapping), ARIA roles (`dialog`, `tablist`), dark mode & reduced sensory theme compatibility. | M3 | ORIGINAL_REQUEST §R3 |
-| F16 | 100% E2E Test Suite & Adversarial Hardening | Comprehensive automated test suite passing 100% across Tiers 1-5 with zero regressions. | M4 | ORIGINAL_REQUEST §AC3 |
-
----
+| 1 | Test Infra & Config Setup | Install `@playwright/test`, `tsx`, configure `playwright.config.ts` and `package.json` scripts | M1 | ORIGINAL_REQUEST §R1 |
+| 2 | Golden Path Multi-Student Flow | Student profile setup → Module 1 → timer fast-forward / expire → break minigame → Module 2 → score dashboard → student switch → second session with data isolation | M1 | ORIGINAL_REQUEST §R1 |
+| 3 | Full-App Route & Layout Audit | Crawl all 12 routes across desktop, tablet, mobile viewports verifying zero console errors, zero broken layouts, valid DOM/formula rendering | M1 | ORIGINAL_REQUEST §R1 |
+| 4 | Accessibility & Visual Mode Matrix | Real browser validation of Dyslexia font (`font-dyslexic`), High contrast (`theme-high-contrast`), Large text (`text-scale-large`), and reduced sensory modes | M1 | ORIGINAL_REQUEST §R1 |
+| 5 | Chaos & Adversarial Fuzzing | Stress test numeric/formula inputs, calculator operations (scientific, edge cases, zero division `Fehler`), rapid button clicks, and browser navigation | M1 | ORIGINAL_REQUEST §R1 |
+| 6 | Persistence & Sync Resilience | LocalStorage integrity, JSON backup export/import verification, and offline state retention across reloads | M1 | ORIGINAL_REQUEST §R1 |
+| 7 | Autonomous Test Agent CLI | Standalone `scripts/test-agent.ts` with goal-oriented state machine driver executing natural language / sequence goals | M2 | ORIGINAL_REQUEST §R2 |
+| 8 | Anomaly Detection & Issue Hub Sync | Real-time interception of browser console errors / page errors / failed transitions, auto-generating `DevNote` records with AI reproduction prompts | M2 | ORIGINAL_REQUEST §R2, §R3 |
+| 9 | DevWorkbench Test Agent Tab | Dedicated "🤖 Test Agent" tab in `DevWorkbench.tsx` (`TestAgentTab.tsx`) with scenario triggers, run logs, trace inspection, and Issue Hub sync | M3 | ORIGINAL_REQUEST §R3 |
+| 10 | Feature Test Registration | Register `FT-AGENT-01` in `src/data/devFeatureTestCases.ts` with interactive steps and acceptance criteria | M4 | ORIGINAL_REQUEST §R4, AGENTS.md |
+| 11 | Quality Gate & Vitest/Lint/Build Compliance | 100% pass on `npm run test`, `npm run lint`, `npm run build`, `npm run test:e2e`, and `npm run test:agent` | M4 | ORIGINAL_REQUEST §AC, AGENTS.md |
+| 12 | Dual-Track Adversarial & Tier 1-5 Verification | Multi-tier test verification, boundary stress tests, challenger oracle validation, and forensic integrity audit | M5 | Project Orchestration Policy |
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | JSON Data Portability & Merge Engine | F1, F2, F3, F4, F5, F6: Schema types, validation, export/import utilities, timestamp merge logic, unit tests. | none | PLANNED |
-| M2 | GitHub Gist REST Client & Remote Sync Engine | F7, F8, F9, F10, F11: Gist HTTP client, PAT token management, Push/Pull sync orchestration, network error matrix, unit tests. | M1 | PLANNED |
-| M3 | UI Integration, Modal & Accessibility | F12, F13, F14, F15: `SyncBackupModal`, merge preview, Layout & StudentSwitcher triggers, accessibility, integration tests. | M1, M2 | PLANNED |
-| M4 | E2E Test Verification & Hardening | F16: Complete E2E test suite execution (Tiers 1-4) and adversarial coverage hardening (Tier 5). | M1, M2, M3 | PLANNED |
-
----
+| 1 | M1: Playwright Test Infra & E2E Test Suite | Install `@playwright/test`, `tsx`, configure `playwright.config.ts`, `vite.config.ts`, and create all E2E specs in `e2e/` | none | DONE |
+| 2 | M2: Autonomous Browser Test Agent | Implement `scripts/test-agent.ts` with state machine, goal execution, anomaly logger, and CLI runner | M1 | DONE |
+| 3 | M3: DevWorkbench Test Agent Tab & Issue Hub | Implement `TestAgentTab.tsx` in `/dev`, tab switching in `DevWorkbench.tsx`, and sync with `devStorage.ts` | M2 | DONE |
+| 4 | M4: Feature Test Registration & Quality Gates | Register `FT-AGENT-01` in `devFeatureTestCases.ts`, verify full test/lint/build/e2e/agent pipeline | M3 | DONE |
+| 5 | M5: Final E2E Suite & Adversarial Audit | Execute full automated verification, challenger validation, and forensic integrity audit | M4 | DONE |
 
 ## Interface Contracts
 
-### M1 ↔ M2 (Sync Types & Validation ↔ Gist Sync Engine)
-```typescript
-// src/types/sync.ts
-export interface SyncMetadata {
-  schemaVersion: number; // 1
-  exportedAt: string; // ISO 8601
-  appVersion?: string;
-  sourceDevice?: string;
-}
+### 1. Window Custom Events (Timer Control)
+- **Fast Forward**: `window.dispatchEvent(new CustomEvent('dev:timer-fast-forward', { detail: { seconds: number } }))`
+  - Handled in `ModuleMath.tsx`, `ModuleEnglish.tsx`, `AbTestPage.tsx`. Advances timer by `seconds` (default 60).
+- **Expire**: `window.dispatchEvent(new CustomEvent('dev:timer-expire'))`
+  - Handled in `ModuleMath.tsx`, `ModuleEnglish.tsx`. Instantly triggers time-up modal/transition.
 
-export interface SyncPayload {
-  version: number; // 1
-  metadata: SyncMetadata;
-  data: {
-    roster: StudentProfile[];
-    history: TestSessionRecord[];
-  };
-}
+### 2. DevNote Storage & AI Prompt Sync (`src/types/dev.ts` & `src/utils/devStorage.ts`)
+- **Key**: `nachhilfe_dev_notes_v1`
+- **Schema**:
+  ```ts
+  interface DevNote {
+    id: string;
+    title: string;
+    description: string;
+    category: 'bug' | 'feature' | 'ux' | 'question_content' | 'performance' | 'general';
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    status: 'open' | 'in_progress' | 'resolved' | 'archived';
+    createdAt: string;
+    updatedAt: string;
+    route?: string;
+    component?: string;
+    domSelector?: string;
+    snapshotDataUrl?: string;
+    context?: {
+      userAgent?: string;
+      viewport?: { width: number; height: number };
+      studentName?: string;
+      activeSessionId?: string;
+      stackTrace?: string;
+    };
+  }
+  ```
+- **Sync Method**: `saveDevNote(note: Omit<DevNote, 'id' | 'createdAt' | 'updatedAt'>): DevNote`
 
-export interface MergeResult {
-  mergedRoster: StudentProfile[];
-  mergedHistory: TestSessionRecord[];
-  stats: {
-    studentsAdded: number;
-    studentsUpdated: number;
-    studentsUnchanged: number;
-    sessionsAdded: number;
-    sessionsExisting: number;
-  };
-}
+### 3. Feature Test Case Registration (`src/data/devFeatureTestCases.ts`)
+- **Schema**:
+  ```ts
+  interface FeatureTestCase {
+    id: string; // e.g. 'FT-AGENT-01'
+    title: string;
+    description: string;
+    date: string;
+    version: string;
+    category: 'accessibility' | 'diagnostic' | 'labs' | 'practice' | 'sync' | 'dev_workbench' | 'gamification';
+    targetRoute: string;
+    targetComponent: string;
+    statePreset: 'none' | 'perfect_student' | 'struggling_student' | 'ab_diagnostic' | 'multi_module';
+    interactiveSteps: Array<{ stepNumber: number; instruction: string; expectedObservation: string }>;
+    acceptanceCriteria: Array<{ id: string; description: string; verified: boolean }>;
+    status: 'untested' | 'passed' | 'failed';
+  }
+  ```
 
-export interface ValidationResult {
-  isValid: boolean;
-  errors: string[];
-  payload?: SyncPayload;
-}
-```
-
-### M2 ↔ M3 (Gist Client & Sync Service ↔ UI Modal)
-```typescript
-// src/utils/gistSync.ts
-export interface GistSyncConfig {
-  pat: string;
-  gistId: string;
-  lastSyncedAt?: string;
-  autoSyncOnTestComplete?: boolean;
-}
-
-export interface SyncOperationResult {
-  success: boolean;
-  message: string;
-  stats?: MergeResult['stats'];
-  errorDetails?: string;
-  gistId?: string;
-  gistUrl?: string;
-}
-
-export function saveGistConfig(config: GistSyncConfig): void;
-export function getGistConfig(): GistSyncConfig | null;
-export function clearGistConfig(): void;
-export async function pushToGist(config?: GistSyncConfig): Promise<SyncOperationResult>;
-export async function pullFromGist(config?: GistSyncConfig): Promise<SyncOperationResult>;
-export async function testGistConnection(pat: string, gistId?: string): Promise<{ success: boolean; message: string; gistId?: string }>;
-```
-
-### M1 ↔ M3 (Export/Import ↔ UI Modal)
-```typescript
-// src/utils/syncExportImport.ts
-export function createExportPayload(): SyncPayload;
-export function downloadBackupFile(payload?: SyncPayload): void;
-export function parseAndValidateBackupFile(jsonString: string): ValidationResult;
-export function applyImportPayload(payload: SyncPayload, mode: 'merge' | 'replace'): MergeResult;
-```
-
----
+### 4. NPM Command Interface
+- `npm run test`: Vitest unit/component tests (`npx vitest run`)
+- `npm run lint`: oxlint linter (`oxlint`)
+- `npm run build`: Vite production bundle (`vite build`)
+- `npm run test:e2e`: Playwright headless browser E2E test execution (`playwright test`)
+- `npm run test:e2e:headed`: Playwright headed browser E2E test execution (`playwright test --headed`)
+- `npm run test:agent`: Standalone Autonomous Test Agent execution (`tsx scripts/test-agent.ts`)
 
 ## Code Layout
-```
-src/
-├── types/
-│   ├── student.ts               # Existing student types
-│   ├── history.ts               # Existing history types
-│   └── sync.ts                  # New: Sync payload, metadata, config, validation types
-├── utils/
-│   ├── studentRoster.ts         # Existing roster persistence & CRUD
-│   ├── sessionHistory.ts        # Existing history persistence & CRUD
-│   ├── syncValidation.ts        # New: Zero-dependency schema validator
-│   ├── syncMerge.ts             # New: Deterministic timestamp & deduplication merge logic
-│   ├── syncExportImport.ts      # New: File export/import and browser download helper
-│   ├── gistClient.ts            # New: GitHub Gist REST API client
-│   └── gistSync.ts              # New: Remote sync coordinator & token storage
-├── components/
-│   ├── Layout.tsx               # Top Nav bar (adds Cloud Sync button trigger)
-│   ├── StudentSwitcherModal.tsx # Student Switcher (adds Sync & Backup button trigger)
-│   ├── SyncBackupModal.tsx      # New: Tabbed Modal for JSON Backup & Gist Sync
-│   └── MergePreviewDialog.tsx   # New: Preview and confirmation dialog for incoming changes
-└── tests/
-    ├── syncValidation.test.ts   # New: Tier 1 & 2 schema validation tests
-    ├── syncMerge.test.ts        # New: Tier 1 & 2 merge & conflict resolution tests
-    ├── gistClient.test.ts       # New: Tier 1 & 2 GitHub Gist REST API tests
-    ├── syncExportImport.test.ts # New: Tier 1 & 2 JSON file export/import tests
-    ├── SyncBackupModal.test.tsx # New: Tier 3 UI modal & accessibility integration tests
-    └── e2eSyncScenarios.test.ts # New: Tier 4 Real-world multi-device sync journey tests
-```
+- `e2e/`:
+  - `golden-path.spec.ts`: Multi-student workflow and data isolation.
+  - `route-audit.spec.ts`: 12-route audit across viewports.
+  - `a11y-themes.spec.ts`: Visual and neurodivergent accessibility modes.
+  - `chaos-fuzzing.spec.ts`: Input and calculator stress tests.
+  - `persistence-sync.spec.ts`: LocalStorage and backup export/import tests.
+- `scripts/`:
+  - `test-agent.ts`: Goal-oriented autonomous browser test agent with state machine.
+- `src/components/dev/tabs/`:
+  - `TestAgentTab.tsx`: DevWorkbench tab for inspecting runs, launching scenarios, and Issue Hub sync.
+- `src/views/DevWorkbench.tsx`: Tab registration and rendering for Test Agent tab.
+- `src/data/devFeatureTestCases.ts`: Registration of `FT-AGENT-01`.
+- `playwright.config.ts`: Configuration with local webServer, viewports, Chromium target.
+- `package.json` & `vite.config.ts`: Scripts and test scope separation.

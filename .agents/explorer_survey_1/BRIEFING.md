@@ -1,44 +1,44 @@
-# BRIEFING — 2026-08-16T19:17:15Z
+# BRIEFING — 2026-08-23T20:04:00Z
 
 ## Mission
-Investigate the existing codebase architecture for student roster storage, session history storage, schema versioning/migrations, and reactivity across the app.
+Investigate codebase architecture, routing, storage, timer implementation, and dev workbench integration points for Nachhilfe Test Dashboard.
 
 ## 🔒 My Identity
 - Archetype: explorer
-- Roles: explorer, investigator, synthesizer
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1
-- Original parent: a78e22a6-e27c-4d6c-8f14-78360ece9baa
-- Milestone: exploration_survey
+- Roles: explorer, analyst, synthesist
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/explorer_survey_1
+- Original parent: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Milestone: Explorer 1 Codebase Survey & Architecture Investigation
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT implement
-- Output findings in analysis.md and handoff.md
-- Send completion message to parent orchestrator
+- Read-only investigation — do NOT implement application code
+- Write only to .agents/explorer_survey_1/
+- Produce complete 5-component handoff report in handoff.md
+- Report back via send_message to parent (f6514d82-c6cf-44ed-863f-371a508fc6cd)
 
 ## Current Parent
-- Conversation ID: a78e22a6-e27c-4d6c-8f14-78360ece9baa
-- Updated: 2026-08-16T19:17:15Z
+- Conversation ID: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Updated: 2026-08-23T20:04:00Z
 
 ## Investigation State
 - **Explored paths**:
-  - `src/types/student.ts` & `src/utils/studentRoster.ts`
-  - `src/types/history.ts` & `src/utils/sessionHistory.ts`
-  - `src/context/TestSessionContext.tsx`
-  - `src/components/StudentSwitcherModal.tsx`, `src/components/TestConfigurator.tsx`, `src/components/Layout.tsx`
-  - `src/pages/Dashboard.tsx`, `src/pages/Home.tsx`
-  - `package.json`, Vitest suite (405 tests passing)
-- **Key findings**:
-  - Pure client-side SPA with localStorage backing two collections (`diagnostic_student_roster`, `diagnostic_session_history`) and one active session cache (`diagnosticSession`).
-  - No explicit schema versioning header in stored arrays; runtime fallback logic supplies missing fields for backwards compatibility.
-  - Export/Import and Gist sync will require structured payload contracts, schema validation, timestamp-based merge logic (`updatedAt` for students, unique deduplication for session history), and reactive UI notifications.
-- **Unexplored areas**: None for this survey scope.
+  - `src/App.tsx`, `src/components/Layout.tsx` (routing & header integration)
+  - `src/context/TestSessionContext.tsx`, `src/types/`, `src/utils/sessionHistory.ts`, `src/utils/studentRoster.ts` (state & storage)
+  - `src/hooks/useQuestionTimer.ts`, `src/components/Timer.tsx`, `src/components/ModuleTimeUpBanner.tsx`, `src/pages/ModuleMath.tsx`, `src/pages/AbTestPage.tsx`, `src/components/PracticeSessionView.tsx` (timers)
+  - `src/components/FloatingCalculator.tsx`, `src/components/DidYouKnowModal.tsx`, `src/components/minigames/` (floating UI & sandbox components)
+  - `src/utils/aiPromptGenerator.ts` (prompt generation patterns)
+  - `AGENTS.md` (agent rules & testing standards)
+- **Key findings**: Complete mapping of project structure, storage keys, timer hooks, floating widget positioning, and design architecture for all 5 Workbench tabs and floating developer mode.
+- **Unexplored areas**: None for this survey milestone.
 
 ## Key Decisions Made
-- Completed read-only architecture investigation and documented findings in `analysis.md` and `handoff.md`.
+- Confirmed `/dev` route addition in `src/App.tsx` and header nav link in `src/components/Layout.tsx`.
+- Defined storage keys `'nachhilfe_dev_notes_v1'` and `'nachhilfe_dev_feature_tests_v1'`.
+- Designed event-based timer control bridge and DOM element inspector / visual snapshot mechanism.
+- Outlined component architecture for all 5 workbench tabs and floating widget.
 
 ## Artifact Index
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\DISPATCH.md` — Dispatch log
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\BRIEFING.md` — Situational awareness
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\progress.md` — Liveness heartbeat
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\analysis.md` — Comprehensive architecture survey
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\handoff.md` — 5-component handoff report
+- .agents/explorer_survey_1/DISPATCH.md — Initial dispatch log
+- .agents/explorer_survey_1/BRIEFING.md — Persistent briefing state
+- .agents/explorer_survey_1/progress.md — Liveness and progress tracking
+- .agents/explorer_survey_1/handoff.md — 5-component survey and architecture report

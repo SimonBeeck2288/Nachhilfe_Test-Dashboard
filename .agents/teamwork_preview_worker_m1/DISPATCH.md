@@ -1,25 +1,19 @@
-## 2026-08-09T00:43:34Z
-You are teamwork_preview_worker_m1. Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_worker_m1.
-Your task is to implement Milestone 1 (UI Navigation & Practice Generator Configuration View) for the Übungs-Generator feature.
+## 2026-08-24T02:16:47Z
+Worker 1 assigned to Milestone 1: Playwright Test Infra & E2E Test Suite Implementation (R1).
+Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_worker_m1
 
-Original Request path: c:\Users\beeck\git\repos\NachhilfeTest\ORIGINAL_REQUEST.md
-Project Specification path: c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator_r2\PROJECT.md
-Survey 1 Handoff path: c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_1\handoff.md
-
-Scope & File Ownership:
-- Exclusive files owned: `src/components/Layout.tsx`, `src/App.tsx`, `src/components/PracticeConfigView.tsx`, `src/components/PracticeView.tsx`.
-- Interfaces: Refer to `src/types/practice.ts` (or import types from it / create initial declarations if not yet existing).
-
-Requirements to Implement:
-1. Navigation: Add "Übungs-Generator" navigation link in `src/components/Layout.tsx` header (with `Wand2` icon from Lucide React) and register `/practice` route in `src/App.tsx`.
-2. Student Profile & Grade Auto-Listing: Connect to `useTestSession()` / student profile state to display student's current grade (Klasse) and automatically list topics relevant for that grade.
-3. Weakness Detection & Badge: Calculate accuracy per topic from student session history (`sessionHistory.ts`). Flag topics with < 70% accuracy visually with an "Ausbaubedarf" badge.
-4. Topic Selection & Level Prefill: Checkbox selection for topics, quick action buttons ("Alle auswählen", "Nur Ausbaubedarf"), target level slider/select per topic (Level 1-7, prefilled with student target level).
-5. Generator Settings: Subject filter toggle (`math` / `english` / `both`), question count selector (`5`, `10`, `15`, `20`), timer disable toggle switch (`isTimerDisabled`).
-6. Setup `PracticeView.tsx` container component to manage configuration state and action handlers ("Übung starten", "Arbeitsblatt drucken", "Lösungsblatt drucken").
-
-Verification Rules:
-- DO NOT CHEAT. All implementations must be genuine. DO NOT hardcode test results, create dummy/facade implementations, or circumvent the intended task. A teamwork_preview_auditor will independently verify your work. Integrity violations WILL be detected and your work WILL be rejected.
-- Run `npm run test` and `npm run lint` to verify that existing 244 tests pass and there are no lint/build errors.
-
-Write your report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_worker_m1\handoff.md` and communicate back when done.
+Tasks:
+1. Update package.json (add @playwright/test, tsx, scripts)
+2. Update vite.config.ts (scope Vitest to src/**/*.test.{ts,tsx})
+3. Create playwright.config.ts (Chromium, Desktop/Tablet/Mobile viewports, webServer: npm run dev)
+4. Implement E2E specs in e2e/:
+   - e2e/golden-path.spec.ts
+   - e2e/route-audit.spec.ts
+   - e2e/a11y-themes.spec.ts
+   - e2e/chaos-fuzzing.spec.ts
+   - e2e/persistence-sync.spec.ts
+5. Verification:
+   - npm run test (Vitest)
+   - npm run lint
+   - npm run build
+   - npm run test:e2e (Playwright test suite passing 100%)

@@ -1,13 +1,11 @@
-## 2026-08-09T18:48:34Z
-You are Challenger 2 for Milestone M1 (Student Profile Expansion).
-Your working directory is `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m1_2`.
-Please write your report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m1_2\handoff.md`.
+## 2026-08-23T20:08:47Z
+You are Challenger 2 for Milestone M1 (Dev Data Models, Storage & Prompt Generators).
+Your working directory is .agents/challenger_m1_2.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-First, read `c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md` (R1) and Worker M1's handoff report at `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1\handoff.md`.
-
-Test and verify:
-1. Run `npm run test` and `npm run lint`.
-2. Verify profile persistence logic in `studentRoster.ts` by inspecting function inputs/outputs and mock data handling.
-3. Check UI state lifecycle in `StudentSwitcherModal.tsx` when switching between editing existing profiles and adding new profiles.
-
-State your explicit verdict (`APPROVE` or `REJECT`) in `handoff.md` and send a summary message back to the orchestrator.
+Task:
+1. Adversarially verify `src/data/devFeatureTestCases.ts` and prompt generator output format.
+2. Verify that every single `FeatureTestCase` has valid and navigable routes, non-empty interactive steps with step numbers, valid acceptance criteria, and valid preset structures.
+3. Verify that `generateAntigravityPrompt` and `generateFeatureFailurePrompt` produce markdown that conforms to specifications with correct code blocks, reproduction sections, and test commands.
+4. Run `npm run test`, `npm run lint`, and `npm run build`.
+5. Report your findings to .agents/challenger_m1_2/handoff.md and report back.

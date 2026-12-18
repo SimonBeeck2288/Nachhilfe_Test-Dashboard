@@ -24,13 +24,14 @@ export interface AbQuestionResult {
   pairId: string;
   topic: string;
   subject: 'math' | 'english';
+  level: number;
   variant: 'standard' | 'direct';
   text: string;
   userAnswer: string;
   correctAnswer: string | string[];
   isCorrect: boolean;
   timeTaken: number;
-  answeredAtTimestamp: number; // For attention span & fatigue tracking
+  answeredAtTimestamp: number;
 }
 
 export interface AbPairResult {
@@ -41,15 +42,26 @@ export interface AbPairResult {
   conceptDescription: string;
   standard?: AbQuestionResult;
   direct?: AbQuestionResult;
+  pairOutcome?: 'both_correct' | 'both_incorrect' | 'mixed';
+}
+
+export interface LevelProgressionStep {
+  pairId: string;
+  topic: string;
+  previousLevel: number;
+  newLevel: number;
+  reason: string;
+  outcome: 'both_correct' | 'both_incorrect' | 'mixed';
+  timestamp: number;
 }
 
 export interface AttentionAnalysis {
-  firstHalfAccuracy: number; // Accuracy in 1st half of test duration
+  firstHalfAccuracy: number;
   firstHalfAvgTime: number;
-  secondHalfAccuracy: number; // Accuracy in 2nd half of test duration
+  secondHalfAccuracy: number;
   secondHalfAvgTime: number;
-  accuracyDeltaPercent: number; // secondHalf - firstHalf
-  textFatigueObservation: string; // e.g. "Konzentration blieb stabil" or "Bei Textaufgaben stieg die Fehlerquote gegen Ende"
+  accuracyDeltaPercent: number;
+  textFatigueObservation: string;
 }
 
 export interface AbTestSummary {
@@ -63,9 +75,13 @@ export interface AbTestSummary {
   directAccuracy: number;
   directAvgTime: number;
 
-  accuracyGainPercent: number; // e.g. +25%
-  speedupSeconds: number; // e.g. 4.2s faster
-  speedupPercent: number; // e.g. 35% faster
+  accuracyGainPercent: number;
+  speedupSeconds: number;
+  speedupPercent: number;
+
+  startingLevel: number;
+  adaptedLevel: number;
+  levelProgression?: LevelProgressionStep[];
 
   attentionAnalysis?: AttentionAnalysis;
 
@@ -79,6 +95,8 @@ export interface AbTestSessionRecord {
   timestamp: string;
   studentId?: string;
   studentName: string;
+  startingLevel: number;
+  adaptedLevel: number;
   durationMinutes: number;
   actualDurationSeconds: number;
   subject: 'math' | 'english' | 'all';

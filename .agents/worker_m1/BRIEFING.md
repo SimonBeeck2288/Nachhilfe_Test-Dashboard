@@ -1,54 +1,63 @@
-# BRIEFING — 2026-08-09T20:48:26Z
+# BRIEFING — 2026-08-23T20:08:45Z
 
 ## Mission
-Extend StudentProfile, studentRoster persistence, and StudentSwitcherModal UI with hobbies, learning preferences, and custom notes.
+Implement Milestone M1 (Dev Data Models, Storage & Prompt Generators) for Nachhilfe Test Dashboard Developer Workbench.
 
 ## 🔒 My Identity
-- Archetype: implementer
+- Archetype: worker
 - Roles: implementer, qa, specialist
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1
-- Original parent: 49037e98-44d7-4461-8eb4-bb96bb73845b
-- Milestone: Worker M1 - Student Profile Expansion
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/worker_m1
+- Original parent: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Milestone: M1
 
 ## 🔒 Key Constraints
-- Update `src/types/student.ts` with hobbies?: string[], learningPreferences?: string[], customNotes?: string
-- Update `src/utils/studentRoster.ts` preserving and fallback initializing new fields on save/load/create/update/migrate
-- Update `src/components/StudentSwitcherModal.tsx` adding preset tag chips, custom tag inputs, customNotes input, form state and submit logic for creating and editing profiles
-- Run `npm run test` and `npm run lint` - 0 errors
-- DO NOT CHEAT - no dummy/facade implementations
+- Pure, genuine implementations without shortcuts or facade mocks
+- 100% test pass rate (`npm run test`)
+- 0 lint errors (`npm run lint`)
+- Clean compilation (`npm run build`)
+- Comply with interface contracts from PROJECT.md & DISPATCH.md
 
 ## Current Parent
-- Conversation ID: 49037e98-44d7-4461-8eb4-bb96bb73845b
-- Updated: 2026-08-09T20:48:26Z
+- Conversation ID: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Updated: 2026-08-23T20:08:45Z
 
 ## Task Summary
-- **What to build**: Student profile expansion (hobbies, learning preferences, custom notes) in types, storage utility, and switcher modal UI.
-- **Success criteria**: All new fields supported in types, roster persistence, modal form; all Vitest tests and oxlint pass 100%.
-- **Interface contracts**: `StudentProfile` interface, `studentRoster.ts` functions.
-- **Code layout**: `src/types/student.ts`, `src/utils/studentRoster.ts`, `src/components/StudentSwitcherModal.tsx`.
-
-## Key Decisions Made
-- Initializing fallback defaults for legacy profiles in `studentRoster.ts` (`hobbies: p.hobbies ?? []`, `learningPreferences: p.learningPreferences ?? []`, `customNotes: p.customNotes ?? ''`).
-- Added edit mode support in `StudentSwitcherModal.tsx` allowing existing profiles to be updated with hobbies and preferences directly from the roster list.
-
-## Artifact Index
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1\DISPATCH.md` — Task assignment
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1\changes.md` — Detailed file changes
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1\handoff.md` — Handoff report
+- **What to build**: 
+  1. `src/types/dev.ts` (DevNote, FeatureTestCase, enums/unions, context, presets)
+  2. `src/utils/devStorage.ts` (LocalStorage keys, fallback for headless runs, CRUD for notes & feature statuses, export/import JSON)
+  3. `src/utils/devPromptGenerator.ts` (generateAntigravityPrompt, generateFeatureFailurePrompt, generateBatchMarkdownReport)
+  4. `src/data/devFeatureTestCases.ts` (8+ rich test cases across 7 categories, lookup helpers)
+  5. Unit test suites: `src/tests/devStorage.test.ts`, `src/tests/devPromptGenerator.test.ts`, `src/tests/devFeatureTestCases.test.ts`
+- **Success criteria**: 100% passing tests, 0 lint errors, build passes.
+- **Interface contracts**: PROJECT.md § Interface Contracts (M1 ↔ M2/M3 & M1 ↔ M3)
+- **Code layout**: PROJECT.md § Code Layout
 
 ## Change Tracker
 - **Files modified**:
-  - `src/types/student.ts`: Extended StudentProfile interface
-  - `src/utils/studentRoster.ts`: Storage & fallback initialization
-  - `src/components/StudentSwitcherModal.tsx`: Preset chips, custom tags, custom notes UI & form handling
-  - `src/utils/studentRoster.test.ts`: Added unit tests for expanded fields & fallback defaults
-- **Build status**: PASS (35/35 test suites passed, 289 tests passed, 0 lint errors, build succeeded)
-- **Pending issues**: none
+  - `src/types/dev.ts`: Developer mode types, note categories/priorities/statuses, feature test case structure.
+  - `src/utils/devStorage.ts`: LocalStorage and memory persistence for dev notes, feature statuses, and JSON export/import.
+  - `src/utils/devPromptGenerator.ts`: Antigravity AI reproduction prompt generator, feature failure reporter, and batch QA report formatter.
+  - `src/data/devFeatureTestCases.ts`: 8 interactive feature test cases across 7 categories with lookup helpers.
+  - `src/tests/devStorage.test.ts`: 18 unit tests for storage availability, CRUD, statuses, and import/export.
+  - `src/tests/devPromptGenerator.test.ts`: 6 unit tests for prompt formatting, failure reporting, and batch reports.
+  - `src/tests/devFeatureTestCases.test.ts`: 6 unit tests for dataset integrity, schema properties, and helper lookups.
+- **Build status**: Passed (`npm run build` completed cleanly)
+- **Pending issues**: None
 
 ## Quality Status
-- **Build/test result**: 35 passed, 289 passed, 0 failures
-- **Lint status**: 0 errors
-- **Tests added/modified**: 3 new test cases in studentRoster.test.ts
+- **Build/test result**: 712 tests passing across 64 test suites (100% pass rate)
+- **Lint status**: 0 errors (14 pre-existing component warnings)
+- **Tests added/modified**: +30 new tests (+3 new test suites)
 
 ## Loaded Skills
-- None
+- None requested
+
+## Key Decisions Made
+- Robust in-memory storage fallback pattern ensures tests run seamlessly both in browser DOM environments and headless Node runners.
+- Markdown prompt generators automatically suggest relevant codebase files based on target route and component names.
+
+## Artifact Index
+- `.agents/worker_m1/DISPATCH.md` — Assigned scope and integrity warning
+- `.agents/worker_m1/BRIEFING.md` — Agent state and situational awareness
+- `.agents/worker_m1/progress.md` — Liveness and step tracking
+- `.agents/worker_m1/handoff.md` — Final completion report

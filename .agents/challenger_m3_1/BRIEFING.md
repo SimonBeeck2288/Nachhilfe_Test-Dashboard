@@ -1,47 +1,46 @@
-# BRIEFING — 2026-08-09T18:56:02Z
+# BRIEFING — 2026-08-23T22:36:00+02:00
 
 ## Mission
-Empirically verify and stress-test Worker M3's implementation for Milestone 3 (Sidecar Window & Integration).
+Adversarially verify QuestionCatalogTab.tsx and SessionSimulatorTab.tsx, write and execute empirical stress tests, and assess failure modes for M3.
 
 ## 🔒 My Identity
 - Archetype: EMPIRICAL CHALLENGER
 - Roles: critic, specialist
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m3_1
-- Original parent: 49037e98-44d7-4461-8eb4-bb96bb73845b
-- Milestone: M3 (Sidecar Window & Integration)
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/challenger_m3_1
+- Original parent: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Milestone: M3
 - Instance: 1 of 1
 
 ## 🔒 Key Constraints
-- Review-only — do NOT modify implementation code.
-- Must execute verification code empirical test runner (`npm run test`).
-- Must state explicit verdict (`APPROVE` or `REJECT`) in `handoff.md`.
+- Review-only — do NOT modify implementation code (report findings/bugs, do not silently fix)
+- Run empirical verification tests myself
+- Never put tests or source in .agents/
 
 ## Current Parent
-- Conversation ID: 49037e98-44d7-4461-8eb4-bb96bb73845b
-- Updated: 2026-08-09T18:56:02Z
+- Conversation ID: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Updated: 2026-08-23T22:36:00+02:00
 
 ## Review Scope
-- **Files to review**: `c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md`, `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m3\handoff.md`, `src/components/AiPromptModal.tsx`, `src/utils/aiPromptGenerator.ts`, `src/tests/ai_prompt_modal.test.ts`.
-- **Interface contracts**: Sidecar window launcher, clipboard fallback, window dimensions (480x750), URL encoding, toast display, tests.
-- **Review criteria**: Empirical correctness, edge cases, test pass status, alignment with requirements.
+- **Files to review**: QuestionCatalogTab.tsx, SessionSimulatorTab.tsx, related components and stores
+- **Interface contracts**: ORIGINAL_REQUEST.md, PROJECT.md
+- **Review criteria**: Question sandbox across levels 1-7 Math & English, live parameter tweaking, answer validation, hint displays, issue note pre-fill, Session simulator presets (100% Perfect, Struggling Student, Multi-Module, A/B Test) localStorage injection and format compliance.
 
 ## Attack Surface
-- **Hypotheses tested**:
-  1. `npm run test` executes across all 40 test files (337 tests) with 100% pass rate.
-  2. Clipboard API write failure or missing `navigator.clipboard` does not break `window.open` sidecar launch.
-  3. `window.open` parameter passes exact target URL `https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing`, `'_blank'`, and `'width=480,height=750,resizable=yes,scrollbars=yes'`.
-  4. URL encoding for ChatGPT & HuggingChat handles special characters, German umlauts (ä, ö, ü, ß), newlines, and emojis cleanly.
-  5. Toast banner displays feedback message upon click and resets gracefully.
-- **Vulnerabilities found**: None. Fallback error handling and URL encoding are robust.
-- **Untested angles**: All major edge cases covered empirically in `src/tests/challenger_m3_stress.test.ts`.
+- **Hypotheses tested**: Math pool generation levels 1-7, regex and string search resilience, live parameter tweaking, answer validation across all question types, 4 preset session injections, custom session parametric generation, session deletion and clear history.
+- **Vulnerabilities found**: Search query matching uses untrimmed `searchQuery.toLowerCase()` leading to whitespace-sensitive queries.
+- **Untested angles**: None. Full matrix covered.
 
 ## Loaded Skills
-None loaded.
+- None
 
 ## Key Decisions Made
-- Added empirical stress test suite `src/tests/challenger_m3_stress.test.ts` (8 test cases).
-- Executed `npm run test`, `npm run lint`, `npm run build` — 100% pass.
-- Explicit Verdict: **APPROVE**.
+- Authored test harness `src/tests/challenger_m3_1_workbench_stress.test.tsx` containing 17 empirical stress tests.
+- Verified that all 77 test files (932 tests) in the workspace pass cleanly.
+- Verified lint (0 errors) and build checks pass cleanly.
 
 ## Artifact Index
-- `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m3_1\handoff.md` — Handoff report with explicit verdict APPROVE.
+- .agents/challenger_m3_1/DISPATCH.md
+- .agents/challenger_m3_1/BRIEFING.md
+- .agents/challenger_m3_1/progress.md
+- .agents/challenger_m3_1/handoff.md
+- src/tests/challenger_m3_1_workbench_stress.test.tsx

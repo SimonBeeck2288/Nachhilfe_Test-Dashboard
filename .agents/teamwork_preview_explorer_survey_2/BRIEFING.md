@@ -1,46 +1,37 @@
-# BRIEFING — 2026-08-09T02:43:10Z
+# BRIEFING — 2026-08-24T02:16:00Z
 
 ## Mission
-Technical survey of NachhilfeTest codebase for Übungs-Generator (Practice Generator) focusing on Task Generation & Dynamic Variations and Test Suite Infrastructure.
+Survey the codebase for test runners, dependencies, Playwright status, dev server config, and CLI agent execution requirements.
 
 ## 🔒 My Identity
 - Archetype: explorer
-- Roles: technical explorer, surveyor
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_2
-- Original parent: 9df8c6c8-4c10-408b-a5d9-b6ae6f4858ec
-- Milestone: technical survey
+- Roles: investigation, synthesis
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_2
+- Original parent: a6cb116e-01c5-4d50-b5e3-c48bfd1ab039
+- Milestone: Survey
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT implement source changes
-- Inspect ORIGINAL_REQUEST.md, src/data/, src/types/, src/tests/, src/utils/
-- Output analysis.md and handoff.md in working directory
-- Send completion message to parent
+- Read-only investigation — do NOT implement
+- Produce 5-component handoff report in .agents/teamwork_preview_explorer_survey_2/handoff.md
+- Notify parent agent via send_message when done
 
 ## Current Parent
-- Conversation ID: 9df8c6c8-4c10-408b-a5d9-b6ae6f4858ec
-- Updated: 2026-08-09T02:43:10Z
+- Conversation ID: a6cb116e-01c5-4d50-b5e3-c48bfd1ab039
+- Updated: 2026-08-24T02:16:00Z
 
 ## Investigation State
-- **Explored paths**:
-  - `ORIGINAL_REQUEST.md`: audited requirements R1-R4 for Übungs-Generator
-  - `src/types/`: student.ts, config.ts, history.ts, gamification.ts
-  - `src/data/`: questions.ts, questions.test.ts
-  - `src/utils/`: evaluation.ts, adaptive.ts, sessionHistory.ts, studentRoster.ts, testRunner.ts, shuffle.ts
-  - `src/tests/`: math_dynamic_expansion.test.ts, english_adaptive_expansion.test.ts, 31 total Vitest files
+- **Explored paths**: package.json, vite.config.ts, tsconfig*.json, .oxlintrc.json, src/App.tsx, src/views/DevWorkbench.tsx, src/components/dev/DevWidget.tsx, src/components/AccessibilityModeSwitcher.tsx, src/utils/devStorage.ts, src/utils/studentRoster.ts, src/utils/syncExportImport.ts, src/data/devFeatureTestCases.ts, ~/Library/Caches/ms-playwright
 - **Key findings**:
-  - `npm run test` executes 31 test files / 244 tests, 100% passing in ~1.67s.
-  - `englishQuestions` has ~250+ static questions covering levels 1-7 across 16 topics.
-  - Math questions are procedurally generated per level (1-7) across 17 topics in `generateMathQuestion`.
-  - Past session history in `sessionHistory.ts` contains `topicBreakdown` per student, perfect for weakness detection (accuracy < 70%).
-  - Design for `src/utils/practiceGenerator.ts` specified with seedable RNG, Math parameter variation engine, English text/word swap variation engine, and solution sheet generator.
-- **Unexplored areas**: None (survey complete).
+  1. Dependencies & Vitest: 82 test files, 1013 passing tests in happy-dom, oxlint (0 errors), clean Vite build.
+  2. Playwright: Pre-cached Chromium binaries available in user cache; needs `@playwright/test`, `playwright.config.ts`, and scripts in `package.json`.
+  3. Dev server: Vite defaults to port 5173 / preview port 4173; routes mapped for E2E crawling.
+  4. CLI execution: Node v26.7.0; `tsx` needed for `scripts/test-agent.ts` headless/headed state machine execution and Dev Workbench Issue Hub sync.
+- **Unexplored areas**: None for survey scope.
 
 ## Key Decisions Made
-- Structuring analysis.md and handoff.md with comprehensive technical design for `practiceGenerator.ts`, dynamic variations, weakness recommendations, and test coverage.
+- Fully documented all 4 survey targets with exact file paths and line numbers in handoff.md.
 
 ## Artifact Index
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_2\DISPATCH.md — Dispatch log
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_2\BRIEFING.md — Briefing file
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_2\progress.md — Liveness heartbeat
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_2\analysis.md — Detailed technical survey
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_2\handoff.md — 5-component handoff report
+- handoff.md — Comprehensive 5-component survey report
+- progress.md — Completed progress log
+- DISPATCH.md — Initial dispatch instructions

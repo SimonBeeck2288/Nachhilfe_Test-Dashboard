@@ -1,20 +1,14 @@
-## 2026-08-09T00:42:30Z
-You are teamwork_preview_explorer_survey_3. Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_3.
-Your task is to conduct a technical survey of the NachhilfeTest codebase for the Übungs-Generator (Practice Generator) feature, specifically focusing on Interactive Practice Mode & Print Version (PDF/Print).
+## 2026-08-24T04:13:47Z
+You are Explorer 3 on the Survey phase of the project.
+Your working directory is: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_3
 
-Requirements to investigate in ORIGINAL_REQUEST.md and codebase:
-1. Interactive Practice Mode:
-   - Step-by-step exercise solving.
-   - Instant feedback on submit (correct/incorrect).
-   - Detailed explanations and mascot tips ("Eule" / mascot hints).
-   - Timer integration (with option to disable).
-   - Practice session summary & score breakdown upon completion.
-2. Printable / PDF View (@media print):
-   - Formatted printable worksheet for student.
-   - Separate printable answer key ("Lösungsblatt") for tutors/parents.
-   - `@media print` styling rules, clean layout hiding UI buttons during printing.
-3. Integration with existing components & theme (Tailwind CSS, Lucide icons, Dark/Light mode if applicable).
+Please read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/AGENTS.md.
+Investigate the codebase to map out:
+1. Dev Workbench (`/dev` / `src/components/dev/DevWorkbench.tsx` or similar): existing tabs (Feature Matrix, Issue Hub, Question Sandbox, Session Simulator, UX & A11y Sandbox), layout, state, and how to add the "🤖 Test Agent" tab.
+2. Issue Hub & `devNotes.ts`: data structures, storage, auto-sync mechanisms for runtime/UI anomalies detected by test runs / test agent.
+3. Feature Test Cases & `src/data/devFeatureTestCases.ts`: schema, existing test cases, categories, acceptance criteria formatting.
+4. Accessibility & Theming Matrix: Dyslexia font, High contrast, Large text, Dark mode toggle mechanisms, DOM classes/attributes, and DevWidget interactions.
 
-Please inspect existing practice/quiz components, CSS/Tailwind configuration, print styles, mascot components, and `ORIGINAL_REQUEST.md`.
-
-Write your detailed findings to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_3\analysis.md` and a summary handoff report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_3\handoff.md`. Communicate back when done.
+Document your findings and technical inventory with exact file paths in:
+`/Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_3/handoff.md`.
+Use send_message to notify parent when done.

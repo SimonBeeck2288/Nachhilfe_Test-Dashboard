@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components */
-import { createContext, useContext, useState, type ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback, type ReactNode, useEffect } from 'react';
 import type { StudentProfile, AccessibilitySettings, AccessibilityPreset } from '../types/student';
 import { DEFAULT_ACCESSIBILITY_SETTINGS, DIRECT_REDUCED_SENSORY_SETTINGS } from '../types/student';
 import type { TestSessionRecord, TopicBreakdownItem, CognitionStatsRecord } from '../types/history';
@@ -10,6 +10,8 @@ import { saveStudentProfile, updateStudentProfile } from '../utils/studentRoster
 import { computeAbComparisonMetrics } from '../utils/evaluation';
 
 export type Subject = 'math' | 'english' | 'cognition' | 'warmup';
+export type TestStatus = 'idle' | 'in_progress' | 'paused' | 'completed';
+export type ActiveTestModule = 'warmup' | 'cognition' | 'level-proposal' | 'math' | 'english' | 'practice';
 
 export interface AnswerRecord {
   questionId: string;
@@ -32,6 +34,10 @@ export interface TestSessionState {
   studentName: string;
   studentId?: string;
   sessionId?: string;
+  testStatus: TestStatus;
+  activeModule: ActiveTestModule | null;
+  activeRoute: string | null;
+  moduleElapsedSeconds: number;
   answers: AnswerRecord[];
   mathLevel: number;
   englishLevel: number;
@@ -60,9 +66,12 @@ export interface TestSessionContextType {
   currentStudent: StudentProfile | null;
   customTestConfig?: CustomTestConfig | null;
   selectStudent: (student: StudentProfile | null) => void;
-  saveCurrentStudentProfile: (profile: Partial<StudentProfile>) => void;
-  startSession: (nameOrStudent: string | StudentProfile) => void;
-  recordAnswer: (answer: AnswerRecord) => void;
+  startSession: (
+    nameOrStudent: string | StudentProfile,
+    initialRoute?: string,
+    initialModule?: ActiveTestModule,
+    customConfig?: CustomTestConfig | null
+  ) => void;
   updateMathLevel: (newLevel: number, theta?: number) => void;
   updateEnglishLevel: (newLevel: number, theta?: number) => void;
   setMathLevel: (newLevel: number, theta?: number) => void;
@@ -86,6 +95,10 @@ export interface TestSessionContextType {
     settings: AccessibilitySettings | ((prev: AccessibilitySettings) => AccessibilitySettings)
   ) => void;
   setAccessibilityPreset: (preset: AccessibilityPreset) => void;
+  setActiveTestProgress: (module: ActiveTestModule, route: string, elapsedSeconds?: number) => void;
+  pauseTestSession: () => void;
+  resumeTestSession: () => void;
+  forfeitTestSession: () => void;
   finishTest: () => void;
   clearSession: () => void;
   saveSessionToHistory: () => TestSessionRecord | null;
@@ -96,6 +109,10 @@ const initialState: TestSessionState = {
   studentName: '',
   studentId: '',
   sessionId: '',
+  testStatus: 'idle',
+  activeModule: null,
+  activeRoute: null,
+  moduleElapsedSeconds: 0,
   answers: [],
   mathLevel: 1,
   englishLevel: 1,
@@ -169,7 +186,7 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   }, [state.accessibilitySettings?.reducedSensory]);
 
-  const selectStudent = (student: StudentProfile | null) => {
+  const selectStudent = useCallback((student: StudentProfile | null) => {
     if (!student) {
       setState((prev) => ({
         ...initialState,
@@ -178,10 +195,10 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
       }));
       return;
     }
-    const startingLvl = state.customTestConfig?.startingLevel || 1;
-    const initialTheta = startingLvl - 4;
 
     setState((prev) => {
+      const startingLvl = prev.customTestConfig?.startingLevel || 1;
+      const initialTheta = startingLvl - 4;
       const studentSettings = student.accessibilitySettings
         ? { ...student.accessibilitySettings }
         : prev.accessibilitySettings || { ...DEFAULT_ACCESSIBILITY_SETTINGS };
@@ -207,42 +224,45 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
         accessibilitySettings: studentSettings,
       };
     });
-  };
+  }, []);
 
-  const saveCurrentStudentProfile = (updates: Partial<StudentProfile>) => {
-    if (!state.currentStudent) {
-      if (updates.name) {
-        const created = saveStudentProfile({
-          name: updates.name,
-          gradeLevel: updates.gradeLevel || 5,
-          favoriteSubject: updates.favoriteSubject || '',
-          problemSubject: updates.problemSubject || '',
-          notes: updates.notes || '',
-          accessibilitySettings: updates.accessibilitySettings || state.accessibilitySettings,
-        });
-        setState((prev) => ({
-          ...prev,
-          currentStudent: created,
-          studentName: created.name,
-          studentId: created.id,
-          accessibilitySettings: created.accessibilitySettings || prev.accessibilitySettings,
-        }));
+  const saveCurrentStudentProfile = useCallback((updates: Partial<StudentProfile>) => {
+    setState((prev) => {
+      if (!prev.currentStudent) {
+        if (updates.name) {
+          const created = saveStudentProfile({
+            name: updates.name,
+            gradeLevel: updates.gradeLevel || 5,
+            favoriteSubject: updates.favoriteSubject || '',
+            problemSubject: updates.problemSubject || '',
+            notes: updates.notes || '',
+            accessibilitySettings: updates.accessibilitySettings || prev.accessibilitySettings,
+          });
+          return {
+            ...prev,
+            currentStudent: created,
+            studentName: created.name,
+            studentId: created.id,
+            accessibilitySettings: created.accessibilitySettings || prev.accessibilitySettings,
+          };
+        }
+        return prev;
       }
-      return;
-    }
 
-    const updated = updateStudentProfile(state.currentStudent.id, updates);
-    if (updated) {
-      setState((prev) => ({
-        ...prev,
-        currentStudent: updated,
-        studentName: updated.name,
-        accessibilitySettings: updated.accessibilitySettings || prev.accessibilitySettings,
-      }));
-    }
-  };
+      const updated = updateStudentProfile(prev.currentStudent.id, updates);
+      if (updated) {
+        return {
+          ...prev,
+          currentStudent: updated,
+          studentName: updated.name,
+          accessibilitySettings: updated.accessibilitySettings || prev.accessibilitySettings,
+        };
+      }
+      return prev;
+    });
+  }, []);
 
-  const setAccessibilitySettings = (
+  const setAccessibilitySettings = useCallback((
     settings: AccessibilitySettings | ((prev: AccessibilitySettings) => AccessibilitySettings)
   ) => {
     setState((prev) => {
@@ -252,16 +272,16 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
         accessibilitySettings: nextSettings,
       };
     });
-  };
+  }, []);
 
-  const setAccessibilityPreset = (preset: 'standard' | 'direct_reduced_sensory') => {
+  const setAccessibilityPreset = useCallback((preset: 'standard' | 'direct_reduced_sensory') => {
     const nextSettings = preset === 'direct_reduced_sensory'
       ? { ...DIRECT_REDUCED_SENSORY_SETTINGS }
       : { ...DEFAULT_ACCESSIBILITY_SETTINGS };
     setAccessibilitySettings(nextSettings);
-  };
+  }, [setAccessibilitySettings]);
 
-  const setCustomTestConfig = (config: CustomTestConfig | null) => {
+  const setCustomTestConfig = useCallback((config: CustomTestConfig | null) => {
     setState((prev) => ({
       ...prev,
       customTestConfig: config,
@@ -270,70 +290,138 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
       mathTheta: (config?.startingLevel || prev.mathLevel) - 4,
       englishTheta: (config?.startingLevel || prev.englishLevel) - 4,
     }));
-  };
+  }, []);
 
-  const startSession = (nameOrStudent: string | StudentProfile) => {
+  const startSession = useCallback((
+    nameOrStudent: string | StudentProfile,
+    initialRoute: string = '/warmup',
+    initialModule: ActiveTestModule = 'warmup',
+    customConfig?: CustomTestConfig | null
+  ) => {
     const newSessionId = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const startingLvl = state.customTestConfig?.startingLevel || 1;
-    const initialTheta = startingLvl - 4;
 
-    if (typeof nameOrStudent === 'string') {
-      const studentMatch = state.currentStudent?.name === nameOrStudent ? state.currentStudent : null;
-      const effectiveSettings = studentMatch?.accessibilitySettings
-        ? { ...studentMatch.accessibilitySettings }
-        : state.accessibilitySettings || { ...DEFAULT_ACCESSIBILITY_SETTINGS };
+    setState((prev) => {
+      const effectiveCustomConfig = customConfig !== undefined ? customConfig : prev.customTestConfig;
+      const startingLvl = effectiveCustomConfig?.startingLevel || 1;
+      const initialTheta = startingLvl - 4;
 
-      setState({
-        ...initialState,
-        sessionId: newSessionId,
-        studentName: nameOrStudent,
-        currentStudent: studentMatch,
-        studentId: studentMatch ? studentMatch.id : 'guest',
-        favoriteSubject: studentMatch?.favoriteSubject || '',
-        problemSubject: studentMatch?.problemSubject || '',
-        customTestConfig: state.customTestConfig,
-        mathLevel: startingLvl,
-        englishLevel: startingLvl,
-        mathTheta: initialTheta,
-        englishTheta: initialTheta,
-        answers: [],
-        activeStreak: 0,
-        points: 0,
-        unlockedBadges: [],
-        unlockedAccessories: initialState.unlockedAccessories,
-        avatarConfig: initialState.avatarConfig,
-        accessibilitySettings: effectiveSettings,
-      });
-    } else {
-      const effectiveSettings = nameOrStudent.accessibilitySettings
-        ? { ...nameOrStudent.accessibilitySettings }
-        : state.accessibilitySettings || { ...DEFAULT_ACCESSIBILITY_SETTINGS };
+      if (typeof nameOrStudent === 'string') {
+        const studentMatch = prev.currentStudent?.name === nameOrStudent ? prev.currentStudent : null;
+        const effectiveSettings = studentMatch?.accessibilitySettings
+          ? { ...studentMatch.accessibilitySettings }
+          : prev.accessibilitySettings || { ...DEFAULT_ACCESSIBILITY_SETTINGS };
 
-      setState({
-        ...initialState,
-        sessionId: newSessionId,
-        currentStudent: nameOrStudent,
-        studentName: nameOrStudent.name,
-        studentId: nameOrStudent.id,
-        favoriteSubject: nameOrStudent.favoriteSubject || '',
-        problemSubject: nameOrStudent.problemSubject || '',
-        customTestConfig: state.customTestConfig,
-        mathLevel: startingLvl,
-        englishLevel: startingLvl,
-        mathTheta: initialTheta,
-        englishTheta: initialTheta,
-        answers: [],
-        activeStreak: 0,
-        points: 0,
-        unlockedBadges: [],
-        unlockedAccessories: initialState.unlockedAccessories,
-        avatarConfig: initialState.avatarConfig,
-        accessibilitySettings: effectiveSettings,
-      });
+        return {
+          ...initialState,
+          sessionId: newSessionId,
+          studentName: nameOrStudent,
+          currentStudent: studentMatch,
+          studentId: studentMatch ? studentMatch.id : 'guest',
+          favoriteSubject: studentMatch?.favoriteSubject || '',
+          problemSubject: studentMatch?.problemSubject || '',
+          customTestConfig: effectiveCustomConfig,
+          testStatus: 'in_progress',
+          activeModule: initialModule,
+          activeRoute: initialRoute,
+          moduleElapsedSeconds: 0,
+          mathLevel: startingLvl,
+          englishLevel: startingLvl,
+          mathTheta: initialTheta,
+          englishTheta: initialTheta,
+          answers: [],
+          activeStreak: 0,
+          points: 0,
+          unlockedBadges: [],
+          unlockedAccessories: initialState.unlockedAccessories,
+          avatarConfig: initialState.avatarConfig,
+          accessibilitySettings: effectiveSettings,
+        };
+      } else {
+        const effectiveSettings = nameOrStudent.accessibilitySettings
+          ? { ...nameOrStudent.accessibilitySettings }
+          : prev.accessibilitySettings || { ...DEFAULT_ACCESSIBILITY_SETTINGS };
+
+        return {
+          ...initialState,
+          sessionId: newSessionId,
+          currentStudent: nameOrStudent,
+          studentName: nameOrStudent.name,
+          studentId: nameOrStudent.id,
+          favoriteSubject: nameOrStudent.favoriteSubject || '',
+          problemSubject: nameOrStudent.problemSubject || '',
+          customTestConfig: effectiveCustomConfig,
+          testStatus: 'in_progress',
+          activeModule: initialModule,
+          activeRoute: initialRoute,
+          moduleElapsedSeconds: 0,
+          mathLevel: startingLvl,
+          englishLevel: startingLvl,
+          mathTheta: initialTheta,
+          englishTheta: initialTheta,
+          answers: [],
+          activeStreak: 0,
+          points: 0,
+          unlockedBadges: [],
+          unlockedAccessories: initialState.unlockedAccessories,
+          avatarConfig: initialState.avatarConfig,
+          accessibilitySettings: effectiveSettings,
+        };
+      }
+    });
+  }, []);
+
+  const setActiveTestProgress = useCallback((module: ActiveTestModule, route: string, elapsedSeconds?: number) => {
+    setState((prev) => {
+      if (prev.activeModule === module && prev.activeRoute === route && elapsedSeconds === undefined) {
+        return prev;
+      }
+      return {
+        ...prev,
+        testStatus: prev.testStatus === 'completed' ? prev.testStatus : 'in_progress',
+        activeModule: module,
+        activeRoute: route,
+        moduleElapsedSeconds: elapsedSeconds !== undefined ? elapsedSeconds : prev.moduleElapsedSeconds,
+      };
+    });
+  }, []);
+
+  const pauseTestSession = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      testStatus: 'paused',
+      isPaused: true,
+    }));
+  }, []);
+
+  const resumeTestSession = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      testStatus: 'in_progress',
+      isPaused: false,
+    }));
+  }, []);
+
+  const forfeitTestSession = useCallback(() => {
+    setState((prev) => ({
+      ...initialState,
+      currentStudent: prev.currentStudent,
+      studentName: prev.studentName,
+      studentId: prev.studentId,
+      customTestConfig: prev.customTestConfig,
+      accessibilitySettings: prev.accessibilitySettings || { ...DEFAULT_ACCESSIBILITY_SETTINGS },
+      testStatus: 'idle',
+      activeModule: null,
+      activeRoute: null,
+      moduleElapsedSeconds: 0,
+    }));
+    try {
+      localStorage.removeItem('diagnosticSession');
+    } catch (err) {
+      console.error('Failed to remove diagnosticSession:', err);
     }
-  };
+  }, []);
 
-  const recordAnswer = (answer: AnswerRecord) => {
+  const recordAnswer = useCallback((answer: AnswerRecord) => {
     setState((prev) => {
       const pointsEarned = answer.pointsEarned !== undefined ? answer.pointsEarned : (answer.isCorrect ? 100 : 0);
       const newPoints = (prev.points || 0) + pointsEarned;
@@ -379,78 +467,78 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
         unlockedBadges: newUnlockedBadges,
       };
     });
-  };
+  }, []);
 
-  const updateAvatarConfig = (config: AvatarConfig) => {
+  const updateAvatarConfig = useCallback((config: AvatarConfig) => {
     setState((prev) => ({
       ...prev,
       avatarConfig: config,
     }));
-  };
+  }, []);
 
-  const unlockAccessory = (accessoryId: string) => {
+  const unlockAccessory = useCallback((accessoryId: string) => {
     setState((prev) => ({
       ...prev,
       unlockedAccessories: prev.unlockedAccessories?.includes(accessoryId)
         ? prev.unlockedAccessories
         : [...(prev.unlockedAccessories || []), accessoryId],
     }));
-  };
+  }, []);
 
-  const incrementStreak = () => {
+  const incrementStreak = useCallback(() => {
     setState((prev) => ({ ...prev, activeStreak: (prev.activeStreak || 0) + 1 }));
-  };
+  }, []);
 
-  const resetStreak = () => {
+  const resetStreak = useCallback(() => {
     setState((prev) => ({ ...prev, activeStreak: 0 }));
-  };
+  }, []);
 
-  const addPoints = (amount: number) => {
+  const addPoints = useCallback((amount: number) => {
     setState((prev) => ({ ...prev, points: (prev.points || 0) + amount }));
-  };
+  }, []);
 
-  const unlockBadge = (badgeId: string) => {
+  const unlockBadge = useCallback((badgeId: string) => {
     setState((prev) => ({
       ...prev,
       unlockedBadges: prev.unlockedBadges?.includes(badgeId)
         ? prev.unlockedBadges
         : [...(prev.unlockedBadges || []), badgeId],
     }));
-  };
+  }, []);
 
-  const updateMathLevel = (newLevel: number, theta?: number) => {
+  const updateMathLevel = useCallback((newLevel: number, theta?: number) => {
     setState((prev) => ({
       ...prev,
       mathLevel: newLevel,
       mathTheta: theta !== undefined ? theta : newLevel - 4,
     }));
-  };
+  }, []);
 
-  const updateEnglishLevel = (newLevel: number, theta?: number) => {
+  const updateEnglishLevel = useCallback((newLevel: number, theta?: number) => {
     setState((prev) => ({
       ...prev,
       englishLevel: newLevel,
       englishTheta: theta !== undefined ? theta : newLevel - 4,
     }));
-  };
+  }, []);
 
-  const setMathLevel = (newLevel: number, theta?: number) => {
+  const setMathLevel = useCallback((newLevel: number, theta?: number) => {
     setState((prev) => ({
       ...prev,
       mathLevel: newLevel,
       mathTheta: theta !== undefined ? theta : newLevel - 4,
     }));
-  };
+  }, []);
 
-  const setEnglishLevel = (newLevel: number, theta?: number) => {
+  const setEnglishLevel = useCallback((newLevel: number, theta?: number) => {
     setState((prev) => ({
       ...prev,
       englishLevel: newLevel,
       englishTheta: theta !== undefined ? theta : newLevel - 4,
     }));
-  };
+  }, []);
 
-  const setStroopCalibration = (calibratedLevel: number, timeMultiplier: number) => {
+  const setStroopCalibration = useCallback((calibratedLevel: number, timeMultiplier: number) => {
     const calibratedTheta = calibratedLevel - 4;
     setState((prev) => ({
       ...prev,
@@ -461,45 +549,45 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
       mathTheta: calibratedTheta,
       englishTheta: calibratedTheta,
     }));
-  };
+  }, []);
 
-  const setWarmupData = (data: { motivation: number; favoriteSubject: string; problemSubject: string }) => {
+  const setWarmupData = useCallback((data: { motivation: number; favoriteSubject: string; problemSubject: string }) => {
     setState((prev) => ({
       ...prev,
       motivation: data.motivation,
       favoriteSubject: data.favoriteSubject,
       problemSubject: data.problemSubject,
     }));
-  };
+  }, []);
 
-  const togglePause = () => {
+  const togglePause = useCallback(() => {
     setState((prev) => {
       if (!prev.isPaused && prev.pausePoolSeconds <= 0) return prev;
       return { ...prev, isPaused: !prev.isPaused };
     });
-  };
+  }, []);
 
-  const setIsPaused = (paused: boolean) => {
+  const setIsPaused = useCallback((paused: boolean) => {
     setState((prev) => {
       if (paused && prev.pausePoolSeconds <= 0) return prev;
       return { ...prev, isPaused: paused };
     });
-  };
+  }, []);
 
-  const decrementPausePool = () => {
+  const decrementPausePool = useCallback(() => {
     setState((prev) => {
       if (prev.pausePoolSeconds <= 1) {
         return { ...prev, pausePoolSeconds: 0, isPaused: false };
       }
       return { ...prev, pausePoolSeconds: prev.pausePoolSeconds - 1 };
     });
-  };
+  }, []);
 
-  const resetPausePool = () => {
+  const resetPausePool = useCallback(() => {
     setState((prev) => ({ ...prev, pausePoolSeconds: 90, isPaused: false }));
-  };
+  }, []);
 
-  const toggleBookmarkQuestion = (questionId: string) => {
+  const toggleBookmarkQuestion = useCallback((questionId: string) => {
     setState((prev) => {
       const current = prev.markedQuestionIds || [];
       const isMarked = current.includes(questionId);
@@ -508,9 +596,9 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
         : [...current, questionId];
       return { ...prev, markedQuestionIds: updated };
     });
-  };
+  }, []);
 
-  const popLastAnswer = (subject: Subject): AnswerRecord | null => {
+  const popLastAnswer = useCallback((subject: Subject): AnswerRecord | null => {
     let popped: AnswerRecord | null = null;
     setState((prev) => {
       const answers = prev.answers || [];
@@ -547,9 +635,9 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
       };
     });
     return popped;
-  };
+  }, []);
 
-  const saveSessionToHistory = (): TestSessionRecord | null => {
+  const saveSessionToHistory = useCallback((): TestSessionRecord | null => {
     if (state.answers.length === 0) return null;
 
     const correctAnswers = state.answers.filter((a) => a.isCorrect).length;
@@ -618,16 +706,19 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
       ...prev,
       sessionId: record.sessionId,
       isSavedToHistory: true,
+      testStatus: 'completed',
+      activeModule: null,
+      activeRoute: null,
     }));
 
     return record;
-  };
+  }, [state]);
 
-  const finishTest = () => {
+  const finishTest = useCallback(() => {
     saveSessionToHistory();
-  };
+  }, [saveSessionToHistory]);
 
-  const clearSession = () => {
+  const clearSession = useCallback(() => {
     setState((prev) => ({
       ...initialState,
       customTestConfig: prev.customTestConfig,
@@ -638,7 +729,7 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
     } catch (err) {
       console.error('Failed to remove diagnosticSession:', err);
     }
-  };
+  }, []);
 
   return (
     <TestSessionContext.Provider
@@ -671,6 +762,10 @@ export const TestSessionProvider: React.FC<{ children: ReactNode }> = ({ childre
         popLastAnswer,
         setAccessibilitySettings,
         setAccessibilityPreset,
+        setActiveTestProgress,
+        pauseTestSession,
+        resumeTestSession,
+        forfeitTestSession,
         finishTest,
         clearSession,
         saveSessionToHistory,

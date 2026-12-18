@@ -1,14 +1,15 @@
-## 2026-08-09T00:42:30Z
-You are teamwork_preview_explorer_survey_1. Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_1.
-Your task is to conduct a technical survey of the NachhilfeTest codebase for the Übungs-Generator (Practice Generator) feature, specifically focusing on UI Navigation & Configuration.
+## 2026-08-24T02:13:47Z
 
-Requirements to investigate in ORIGINAL_REQUEST.md and codebase:
-1. Navigation: Link to Practice Generator in Layout navigation bar (Layout.tsx).
-2. Student Profile & Grade: Display student's current grade (Klasse), listing of topics relevant for student's grade.
-3. Topic Performance & Visual Highlight: Calculation/display of topic accuracy from student stats; highlight topics with < 70% accuracy as "Ausbaubedarf".
-4. Topic Selection & Level Prefill: Topic selection/deselection UI, target level per topic (level 1-7, prefilled with student's current target level).
-5. Settings: Subject selection (Mathe, Englisch, Both/Kombiniert), Question count (5, 10, 15, 20), Timer disable toggle.
+You are Explorer 1 on the Survey phase of the project.
+Your working directory is: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_1
 
-Please inspect existing components in `src/components/`, `src/types/`, `src/context/` or state management files, existing routes/views, and `ORIGINAL_REQUEST.md`.
+Please read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/AGENTS.md.
+Investigate the codebase to map out:
+1. Application Routes and Views (e.g., /, /test, /dashboard, /analytics, /concept-lab, /history, /dev, /settings) and their component implementations.
+2. State Management & Data Flow (student profiles, diagnostic test session state, active modules, timer fast-forward / expiration events, break minigames, scoring & grade analytics).
+3. Data Persistence & Backup: LocalStorage schema, JSON export/import data structures, multi-student isolation mechanisms.
+4. KaTeX / Formula rendering & interactive components (calculator, question renderer).
 
-Write your detailed findings to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_1\analysis.md` and a summary handoff report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_1\handoff.md`. Communicate back when done.
+Document your findings and technical inventory with exact file paths in:
+`/Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_1/handoff.md`.
+Use send_message to notify parent when done.

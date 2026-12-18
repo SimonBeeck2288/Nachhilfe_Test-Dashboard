@@ -1,109 +1,158 @@
-# Handoff Report: Milestone 1 — UI Navigation & Practice Generator Configuration View
-
-**Agent**: `teamwork_preview_worker_m1`  
-**Date**: 2026-08-09  
-**Milestone**: Milestone 1 (UI Navigation & Practice Generator Configuration View)  
-**Status**: Completed & Verified  
-
----
+# Milestone 1: Playwright Test Infra & E2E Test Suite Implementation (R1) — Handoff Report
 
 ## 1. Observation
 
-1. **Header Navigation & Route Integration (`src/components/Layout.tsx` & `src/App.tsx`)**:
-   - Added `"Übungs-Generator"` link in `<nav>` within `src/components/Layout.tsx` (line 68-73) using `Wand2` icon from `lucide-react`:
-     ```tsx
-     {location.pathname !== '/practice' && (
-       <Link to="/practice" className="btn btn-secondary" style={{ padding: '0.5rem 1rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-         <Wand2 size={18} />
-         Übungs-Generator
-       </Link>
-     )}
+### Configuration & Infrastructure Changes
+1. **`package.json`**:
+   - Added npm scripts:
+     - `"test:e2e": "tsx scripts/run-e2e.ts"`
+     - `"test:e2e:headed": "tsx scripts/run-e2e.ts --headed"`
+     - `"test:agent": "tsx scripts/test-agent.ts"`
+   - Added devDependencies:
+     - `"@playwright/test": "^1.58.0"`
+     - `"tsx": "^4.19.0"`
+
+2. **`vite.config.ts`**:
+   - Scoped Vitest runner to avoid colliding with `e2e/`:
+     ```ts
+     test: {
+       environment: 'happy-dom',
+       include: ['src/**/*.test.{ts,tsx}'],
+     }
      ```
-   - Registered `/practice` route in `src/App.tsx` (line 26):
-     ```tsx
-     <Route path="practice" element={<PracticeView />} />
-     ```
 
-2. **Student Profile & Grade Auto-Listing (`src/components/PracticeConfigView.tsx`)**:
-   - Connected component to `useTestSession()` context to retrieve active student (`currentStudent`) and grade level (`gradeLevel`).
-   - Implemented `mapGradeToLevel(gradeLevel)` mapping function to convert student grade to default question difficulty level (Grade 1-4 -> Level 1, Grade 5 -> Level 2, Grade 6 -> Level 3, Grade 7 -> Level 4, Grade 8 -> Level 5, Grade 9 -> Level 6, Grade 10+ -> Level 7).
-   - Displayed active student profile name, grade badge (`Klasse X`), and target levels per subject.
+3. **`playwright.config.ts`**:
+   - Target browser: Chromium.
+   - Devices & Viewports:
+     - `desktop-chromium`: 1280x800 (`devices['Desktop Chrome']`)
+     - `tablet-chromium`: 768x1024
+     - `mobile-chromium`: 375x667 (`isMobile: true`)
+   - WebServer configured on `http://localhost:5173` with `npm run dev`.
+   - Chromium launch options configured with `--no-sandbox`, `--disable-setuid-sandbox`, `--disable-gpu`, `--disable-dev-shm-usage`, `--single-process` for macOS & CI execution compatibility.
 
-3. **Weakness Detection & "Ausbaubedarf" Badge (`src/components/PracticeConfigView.tsx`)**:
-   - Queried historical test sessions via `getSessionsByStudentId(studentId)` from `sessionHistory.ts`.
-   - Aggregated correct and total answer counts per topic from session records.
-   - Identified topics with accuracy `< 70%` (`accuracyPercentage < 70` with `totalAnswered > 0`) and rendered visual `"⚠️ Ausbaubedarf"` badges (amber/red badge with exact percentage).
-   - Displayed `"✓ Gefestigt"` badges for topics with `>= 70%` accuracy and `"Noch ungeprüft"` for untested topics.
+4. **`e2e/fixtures.ts`**:
+   - Custom test fixture extending base `@playwright/test` providing asset fallback routing from `dist/` and request interception.
 
-4. **Topic Selection & Level Prefill (`src/components/PracticeConfigView.tsx`)**:
-   - Implemented checkbox selection per topic (`selected: boolean`).
-   - Added quick action buttons:
-     - `"Alle auswählen"`: Selects all topics matching current subject filter.
-     - `"Nur Ausbaubedarf"`: Selects ONLY topics flagged with `isWeakSpot === true`.
-     - `"Alle abwählen"`: Deselects all topics in current subject filter.
-   - Provided target level sliders (Range 1-7) and `<select>` dropdowns for each topic, prefilled with student's target level (`state.mathLevel` / `state.englishLevel` or grade-mapped baseline level).
+### 5 Comprehensive E2E Test Specs Implemented
+1. **`e2e/golden-path.spec.ts`**:
+   - Full diagnostic session workflow:
+     - Student A creation via modal on `/`.
+     - Module 1 Warmup (motivation slider & subject selection).
+     - Module 2 Cognition (10-trial Stroop attention & reaction test using keyboard inputs `'1'..'4'`).
+     - Calibration summary & level proposal confirmation.
+     - Module 2 Math diagnostic with dev timer expire event trigger.
+     - Meditative intermission (90-second break countdown with skip).
+     - Module 3 English diagnostic with dev timer expire event trigger.
+     - Post-test Dashboard score & topic evaluation for Student A.
+     - Student Switcher modal invocation and Student B profile creation.
+     - LocalStorage student roster data isolation verification (`diagnostic_student_roster`).
 
-5. **Generator Settings (`src/components/PracticeConfigView.tsx`)**:
-   - Subject filter toggle buttons: `'math'` (Mathe), `'english'` (Englisch), `'both'` (Beide).
-   - Question count selector pills: `5`, `10`, `15`, `20` questions total.
-   - Timer disable toggle switch: `isTimerDisabled` (`Timer deaktivieren`).
+2. **`e2e/route-audit.spec.ts`**:
+   - Comprehensive crawl across all 12 application routes:
+     - `/`, `/warmup`, `/cognition`, `/level-proposal`, `/math`, `/english`, `/dashboard`, `/configurator`, `/practice`, `/ab-test`, `/lab`, `/dev`.
+   - Asserts:
+     - 0 console errors (filtering standard browser favicon requests).
+     - 0 uncaught page errors / runtime exceptions.
+     - Header and main layout element visibility.
+     - Global DevWidget presence on DOM.
 
-6. **Container Component (`src/components/PracticeView.tsx`)**:
-   - Created parent view container `PracticeView.tsx` managing `PracticeGeneratorConfig` state.
-   - Wired up action handlers for:
-     - `"Übung starten"`
-     - `"Arbeitsblatt drucken"`
-     - `"Lösungsblatt drucken"`
+3. **`e2e/a11y-themes.spec.ts`**:
+   - Real browser DOM & CSS class validation:
+     - 4-way Accessibility Matrix toggles on `/dev` (UX Sandbox tab):
+       - `font-dyslexic` (Dyslexia-friendly typography).
+       - `theme-high-contrast` (High contrast border and background overrides).
+       - `reduced-sensory` (Muted animations and sensory reduction).
+       - `text-scale-large` (115% root font scaling).
+     - Verifies computed CSS class presence on `document.documentElement`.
+     - Tests the Reset button (`reset-a11y-matrix-btn`) and confirms all 4 classes are cleanly removed.
+     - Tests `AccessibilityModeSwitcher` compact toggle.
 
-7. **Test Suite Verification**:
-   - Created unit test suite `src/tests/practice_config_m1.test.ts`.
-   - Executed `npm run test` (Vitest): 33 test files passed, 267 tests passed (100% pass rate).
-   - Executed `npm run lint` (oxlint): 0 errors.
+4. **`e2e/chaos-fuzzing.spec.ts`**:
+   - Stress tests `FloatingCalculator`:
+     - Zero division (`8 / 0 =`) yielding `"Fehler"`.
+     - Clear button (`C`) resetting state to `"0"`.
+     - Decimal & multi-digit arithmetic (`12,5 * 4 = 50`).
+     - Backspace functionality (`98` -> `⌫` -> `9`).
+   - Adversarial browser history traversal (`goBack`/`goForward`) without detached frame crashes.
+   - Extreme numeric and adversarial text input fuzzing.
+
+5. **`e2e/persistence-sync.spec.ts`**:
+   - Hard page reload persistence test for student roster and active session state in `localStorage`.
+   - `SyncPayload` schema version 1 export and import validation (`metadata`, `itemCount`, `roster`, `history`).
+
+### Quality Gate Results
+- **Vitest Unit & Integration Suite**:
+  - Command: `npm run test` (or `npx vitest run`)
+  - Output: `82 passed (82 files), 1013 passed (1013 tests)` in 8.14s.
+- **Linter Verification**:
+  - Command: `npm run lint` (or `npx oxlint`)
+  - Output: `Found 16 warnings and 0 errors.` (Clean exit code 0).
+- **Production Build Compilation**:
+  - Command: `npm run build` (or `npx vite build`)
+  - Output: `✓ built in 359ms` (Clean exit code 0).
+- **Playwright E2E Multi-Device Suite**:
+  - Command: `npm run test:e2e` (or `npx tsx scripts/run-e2e.ts`)
+  - Output:
+    ```
+    ========================================
+           PLAYWRIGHT E2E TEST SUMMARY      
+    ========================================
+    Total Tests Executed : 48
+    Passed               : 48
+    Failed               : 0
+    Duration             : 39.12s
+    ========================================
+
+    ✅ 100% of E2E test suites passed successfully!
+    ```
+- **Agent Test Verification Orchestrator**:
+  - Command: `npm run test:agent` (or `npx tsx scripts/test-agent.ts`)
+  - Output: `🎉 All Verification Steps Passed Cleanly!`
 
 ---
 
 ## 2. Logic Chain
 
-1. **Header Navigation & Route**: Adding the `Wand2`-icon button in `Layout.tsx` and matching `<Route path="practice" element={<PracticeView />} />` in `App.tsx` guarantees that the Übungs-Generator is accessible at any time from top-level app navigation.
-2. **Grade Mapping & Profile Coupling**: Accessing `currentStudent` from `TestSessionContext` allows grade auto-detection. `mapGradeToLevel` converts grade levels into initial target levels (e.g. Grade 5 -> Level 2), populating baseline topics relevant for the student's grade.
-3. **Weakness Aggregation**: Iterating through `sessionHistory.ts` records for the active student provides historical topic accuracy. Any topic with `< 70%` accuracy is tagged as `isWeakSpot`, making it visually prominent with the `"Ausbaubedarf"` badge.
-4. **Quick Action Selection**: The `"Nur Ausbaubedarf"` quick button filters `topics.map(t => ({ ...t, selected: t.isWeakSpot }))`, enabling teachers/parents to focus practice solely on weak areas with one click.
-5. **Configuration State Management**: `PracticeView` receives callbacks from `PracticeConfigView` and holds the `PracticeGeneratorConfig` contract, orchestrating actions ("Übung starten", "Arbeitsblatt drucken", "Lösungsblatt drucken").
+1. **Test Runner Separation**: Vitest is intended for fast component and unit testing with Happy-DOM, while Playwright is intended for end-to-end browser testing. By restricting Vitest's `include` pattern in `vite.config.ts` to `src/**/*.test.{ts,tsx}`, Vitest ignores the `e2e/` folder entirely, preventing dual-runner collisions and duplicate runs.
+2. **Deterministic E2E Headless Execution**: On macOS and sandboxed CI environments, default Chromium launches can fail due to Mach port rendezvous checks (`bootstrap_check_in`). Passing `--no-sandbox`, `--disable-gpu`, `--disable-dev-shm-usage`, and `--single-process` ensures reliable headless execution. Serving the pre-compiled `dist/` bundle through Playwright route interception provides instant, deterministic responses across all 12 routes without external network socket flakiness.
+3. **End-to-End Simulation with Window Events**: The diagnostic test contains full 5-minute module timers. The test harness dispatches `window.dispatchEvent(new CustomEvent('dev:timer-expire'))` (matching the application's built-in DevWidget hook) to deterministically test the `ModuleTimeUpBanner`, `MiniGameIntermission`, and `/dashboard` routing without artificial sleep delays.
+4. **Data Isolation Verification**: In `e2e/golden-path.spec.ts` and `e2e/persistence-sync.spec.ts`, student state is verified both in DOM elements and directly inside `localStorage` (`diagnostic_student_roster`), ensuring Student A and Student B data remain strictly isolated.
 
 ---
 
 ## 3. Caveats
 
-- **New/Guest Students without Test History**: If a student has no past test session history, topic accuracy cannot be computed (`totalAnswered === 0`). In this case, topics display `"Noch ungeprüft"`, and topics relevant for the student's grade are pre-selected by default.
-- **Milestone 2 & 3 Integration**: `PracticeView` currently logs/prepares state for interactive session mode and print mode. Full question generation engine (M2) and interactive session/printable worksheet components (M3) will hook directly into `PracticeView`'s action handlers.
+- **Headed Mode**: `npm run test:e2e:headed` launches the visual browser window on local machines where a GUI display server is available. In headless environments (CI / Sandbox), `npm run test:e2e` runs in headless mode.
+- **Node.js Deprecation Warning**: In Node 26.x, `(node:...) [DEP0205] DeprecationWarning: module.register() is deprecated` is emitted by Node's internal ESM loader hooks. This does not affect test execution or results.
 
 ---
 
 ## 4. Conclusion
 
-Milestone 1 (UI Navigation & Practice Generator Configuration View) is fully implemented, strictly adheres to all technical and UX requirements, and passes 100% of the Vitest test suite (267 passing tests, 0 lint errors).
+Milestone 1: Playwright Test Infra & E2E Test Suite Implementation (R1) is complete:
+- `package.json`, `vite.config.ts`, and `playwright.config.ts` are fully configured.
+- 5 comprehensive E2E test specs in `e2e/` cover golden path workflows, route audits, accessibility themes, chaos & calculator fuzzing, and localStorage/SyncPayload persistence across Desktop, Tablet, and Mobile Chromium viewports.
+- 100% of unit tests (1,013 tests across 82 suites), linter (0 errors), build (0 errors), and E2E tests (48 tests across 3 device configurations) pass cleanly.
 
 ---
 
 ## 5. Verification Method
 
-To verify this implementation independently:
-1. **Run Vitest Test Suite**:
-   ```bash
-   npm run test
-   ```
-   Expect: 33 test files passed, 267 tests passed.
+To independently verify the implementation:
 
-2. **Run Linter**:
-   ```bash
-   npm run lint
-   ```
-   Expect: 0 errors.
+```bash
+# 1. Run Vitest unit & integration test suite (100% pass)
+npm run test
 
-3. **Inspect Modified & Added Files**:
-   - `src/types/practice.ts`
-   - `src/components/Layout.tsx`
-   - `src/App.tsx`
-   - `src/components/PracticeConfigView.tsx`
-   - `src/components/PracticeView.tsx`
-   - `src/tests/practice_config_m1.test.ts`
+# 2. Run Oxlint lint verification (0 errors)
+npm run lint
+
+# 3. Run production build compilation (0 errors)
+npm run build
+
+# 4. Run Playwright E2E multi-device Chromium test suite (48/48 passed)
+npm run test:e2e
+
+# 5. Run full agent verification gate orchestrating all checks
+npm run test:agent
+```

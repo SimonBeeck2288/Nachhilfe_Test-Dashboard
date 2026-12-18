@@ -1,40 +1,50 @@
-# BRIEFING — 2026-08-09T21:00:52Z
+# BRIEFING — 2026-08-23T20:44:40Z
 
 ## Mission
-Empirically challenge Milestone M4 (View Integrations) implementation in NachhilfeTest.
+Adversarially verify Milestone M4: App routing, Layout integration, Timer Event Bridge, and AGENTS.md compliance via empirical stress testing.
 
 ## 🔒 My Identity
-- Archetype: empirical_challenger
+- Archetype: EMPIRICAL CHALLENGER
 - Roles: critic, specialist
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m4_1
-- Original parent: fe0a07b3-ec9c-4e26-9178-f5d15111512c
-- Milestone: M4
-- Instance: 1 of 1
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/challenger_m4_1
+- Original parent: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Milestone: M4 (Routing, Layout, Timer Bridge & AGENTS.md)
+- Instance: 1 of 2
 
 ## 🔒 Key Constraints
-- Empirically verify claims — run tests, write stress tests / edge case tests if needed.
-- Do NOT fix code bugs directly (critic role reports findings, does not modify implementation code).
-- Document findings and verdict (`APPROVE` or `REQUEST_CHANGES`) in `handoff.md`.
+- Review-only — empirical testing & verification
+- Report findings with proof / reproductions
+- Zero regressions against test suite
 
 ## Current Parent
-- Conversation ID: fe0a07b3-ec9c-4e26-9178-f5d15111512c
-- Updated: 2026-08-09T21:00:52Z
+- Conversation ID: f6514d82-c6cf-44ed-863f-371a508fc6cd
+- Updated: 2026-08-23T20:44:40Z
 
 ## Review Scope
-- **Files to review**: PracticeSessionView.tsx, Dashboard.tsx, DiagnosticReportPrint.tsx, AiPromptModal.tsx, aiPromptGenerator.ts
-- **Interface contracts**: PROJECT.md, ORIGINAL_REQUEST.md, worker_m4/handoff.md
-- **Review criteria**: Correctness, test pass rate (100%), lint clean (0 errors), edge cases handling (missing perf data, unselected topics, standalone PracticeSessionView, print mode, prompt mode toggling).
+- **Files to review**: `src/App.tsx`, `src/components/Layout.tsx`, `src/hooks/useQuestionTimer.ts`, `src/pages/ModuleMath.tsx`, `src/pages/ModuleEnglish.tsx`, `src/pages/AbTestPage.tsx`, `src/components/dev/DevWidget.tsx`, `AGENTS.md`
+- **Interface contracts**: PROJECT.md Milestone M4 specs
+- **Review criteria**: Route transitions, Timer bridge event edge cases, payload robustness, unmount cleanup, listener leak / double-fire prevention, AGENTS.md accuracy.
+
+## Attack Surface
+- **Hypotheses tested**: 
+  - Rapid route transitions (50+ cycles) between /dev, /math, /english, /dashboard, /lab, /ab-test
+  - Timer events with detail: { seconds: 0 }, { seconds: 1000 }, { seconds: -20 }, missing detail, null detail, fast bursts (500+ events)
+  - Timer unmount & remount listener leakage and double-fire prevention across 50 cycles
+  - Multi-hook timer event broadcasting
+  - Wildcard route 404 redirection
+  - Active student profile & D/R indicator persistence across route transitions
+- **Vulnerabilities found**: None. All edge cases handled robustly and passed 100%.
+- **Untested angles**: None within M4 scope.
+
+## Loaded Skills
+- None loaded
 
 ## Key Decisions Made
-- Executed `npm run test` (350/350 passed across 42 files).
-- Executed `npm run lint` (0 errors).
-- Created empirical edge case harness `src/tests/challenger_m4_1_empirical_edge_cases.test.ts`.
-- Verified all 5 edge case scenarios empirically.
-- Formulated final verdict: **APPROVE**.
+- Created `src/tests/challenger_m4_1_routing_timer_stress.test.tsx` (17 tests) covering all M4 empirical challenger stress scenarios.
+- Executed `npm run test` (80 files, 992 tests passed), `npm run lint` (0 errors), and `npm run build` (success).
 
 ## Artifact Index
-- DISPATCH.md — Incoming task prompt log
-- BRIEFING.md — Persistent context briefing
-- progress.md — Heartbeat progress log
-- handoff.md — Final handoff report & verdict (APPROVE)
-- src/tests/challenger_m4_1_empirical_edge_cases.test.ts — Empirical verification test suite
+- `.agents/challenger_m4_1/DISPATCH.md` — Dispatch record
+- `.agents/challenger_m4_1/BRIEFING.md` — Active briefing
+- `.agents/challenger_m4_1/progress.md` — Progress tracker
+- `.agents/challenger_m4_1/handoff.md` — 5-component handoff report

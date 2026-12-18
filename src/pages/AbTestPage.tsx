@@ -13,6 +13,7 @@ import type {
   AbTestSummary,
   AbTestSessionRecord,
   AttentionAnalysis,
+  LevelProgressionStep,
 } from '../types/abTest';
 import { evaluateMathAnswer, evaluateEnglishAnswer } from '../utils/evaluation';
 import { shuffleArray } from '../utils/shuffle';
@@ -32,7 +33,20 @@ import {
   LayoutDashboard,
   Compass,
   Activity,
+  TrendingUp,
+  Sliders,
 } from 'lucide-react';
+
+export function getStartingLevelForGrade(gradeLevel?: number | string): number {
+  if (!gradeLevel) return 2;
+  const g = typeof gradeLevel === 'string' ? parseInt(gradeLevel, 10) : gradeLevel;
+  if (isNaN(g) || g <= 2) return 1;
+  if (g <= 4) return 2;
+  if (g <= 6) return 3;
+  if (g <= 8) return 4;
+  if (g <= 10) return 5;
+  return 6;
+}
 
 export const AbTestPage: React.FC = () => {
   const navigate = useNavigate();
@@ -46,13 +60,20 @@ export const AbTestPage: React.FC = () => {
   // Setup options
   const [subjectChoice, setSubjectChoice] = useState<'math' | 'english' | 'all'>('math');
   const [durationMinutes, setDurationMinutes] = useState<number>(5);
+  const [startingLevel, setStartingLevel] = useState<number>(2);
   const [testPhase, setTestPhase] = useState<'intro' | 'testing' | 'results'>('intro');
 
-  // Test execution state
+  // Adaptive Test Execution State
+  const [currentLevel, setCurrentLevel] = useState<number>(2);
   const [testQuestions, setTestQuestions] = useState<{ pair: AbTwinPair; question: AbTwinQuestion }[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [inputValue, setInputValue] = useState<string>('');
   const [answeredList, setAnsweredList] = useState<AbQuestionResult[]>([]);
+  const [levelProgression, setLevelProgression] = useState<LevelProgressionStep[]>([]);
+  const [usedPairIds, setUsedPairIds] = useState<Set<string>>(new Set());
+  const [isFinishingWrapUp, setIsFinishingWrapUp] = useState<boolean>(false);
+
+  // Timers
   const [elapsedQuestionTime, setElapsedQuestionTime] = useState<number>(0);
   const [remainingTestSeconds, setRemainingTestSeconds] = useState<number>(300);
   const [testStartTimestamp, setTestStartTimestamp] = useState<number>(Date.now());
@@ -66,14 +87,26 @@ export const AbTestPage: React.FC = () => {
   const testCountdownRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load roster
+  // Load roster and initialize starting level
   useEffect(() => {
     const list = getStudentRoster();
     setRoster(list);
     if (list.length > 0 && !selectedStudentId) {
       setSelectedStudentId(list[0].id);
+      const lvl = getStartingLevelForGrade(list[0].gradeLevel);
+      setStartingLevel(lvl);
     }
   }, [selectedStudentId]);
+
+  // Sync starting level when student selection changes
+  useEffect(() => {
+    if (selectedStudentId) {
+      const student = roster.find((s) => s.id === selectedStudentId);
+      if (student) {
+        setStartingLevel(getStartingLevelForGrade(student.gradeLevel));
+      }
+    }
+  }, [selectedStudentId, roster]);
 
   // Handle URL params for direct jump to latest results
   useEffect(() => {
@@ -86,7 +119,46 @@ export const AbTestPage: React.FC = () => {
     }
   }, [searchParams]);
 
-  // Overall Test Countdown Timer
+  // Helper to pick next available pairs for a specific level & subject
+  const pickPairsForLevel = (lvl: number, count: number, excludeIds: Set<string>, subject: 'math' | 'english' | 'all'): AbTwinPair[] => {
+    let eligible = AB_TWIN_PAIRS.filter((p) => {
+      const subjectMatch = subject === 'all' || p.subject === subject;
+      return subjectMatch && p.level === lvl && !excludeIds.has(p.pairId);
+    });
+
+    // Fallback: If no unplayed pairs at exact level, broaden to adjacent levels
+    if (eligible.length < count) {
+      eligible = AB_TWIN_PAIRS.filter((p) => {
+        const subjectMatch = subject === 'all' || p.subject === subject;
+        return subjectMatch && !excludeIds.has(p.pairId);
+      });
+    }
+
+    // Secondary fallback: Recycle all pairs
+    if (eligible.length === 0) {
+      eligible = AB_TWIN_PAIRS.filter((p) => subject === 'all' || p.subject === subject);
+    }
+
+    return shuffleArray(eligible).slice(0, count);
+  };
+
+  // Schedule a 4-question block for two pairs: [A_std, B_dir, A_dir, B_std]
+  const createInterleavedBlock = (pairA: AbTwinPair, pairB?: AbTwinPair): { pair: AbTwinPair; question: AbTwinQuestion }[] => {
+    if (!pairB) {
+      return [
+        { pair: pairA, question: pairA.standard },
+        { pair: pairA, question: pairA.direct },
+      ];
+    }
+    return [
+      { pair: pairA, question: pairA.standard },
+      { pair: pairB, question: pairB.direct },
+      { pair: pairA, question: pairA.direct },
+      { pair: pairB, question: pairB.standard },
+    ];
+  };
+
+  // Handle countdown timer
   useEffect(() => {
     if (testPhase !== 'testing') return;
 
@@ -94,7 +166,7 @@ export const AbTestPage: React.FC = () => {
       setRemainingTestSeconds((prev) => {
         if (prev <= 1) {
           if (testCountdownRef.current) clearInterval(testCountdownRef.current);
-          finishTest(answeredList);
+          triggerTestWrapUp();
           return 0;
         }
         return prev - 1;
@@ -104,7 +176,44 @@ export const AbTestPage: React.FC = () => {
     return () => {
       if (testCountdownRef.current) clearInterval(testCountdownRef.current);
     };
-  }, [testPhase, answeredList]);
+  }, [testPhase, answeredList, currentIndex, testQuestions]);
+
+  // Dev timer control bridge
+  useEffect(() => {
+    if (testPhase !== 'testing') return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return;
+    }
+
+    const handleFastForward = (e: Event) => {
+      const customEvent = e as CustomEvent<{ seconds?: number }>;
+      const sec = customEvent.detail?.seconds ?? 60;
+      setRemainingTestSeconds((prev) => {
+        const next = Math.max(0, prev - sec);
+        if (next === 0) {
+          if (testCountdownRef.current) clearInterval(testCountdownRef.current);
+          triggerTestWrapUp();
+        }
+        return next;
+      });
+    };
+
+    const handleExpire = () => {
+      if (testCountdownRef.current) clearInterval(testCountdownRef.current);
+      setRemainingTestSeconds(0);
+      triggerTestWrapUp();
+    };
+
+    window.addEventListener('dev:timer-fast-forward', handleFastForward);
+    window.addEventListener('dev:timer-expire', handleExpire);
+
+    return () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('dev:timer-fast-forward', handleFastForward);
+        window.removeEventListener('dev:timer-expire', handleExpire);
+      }
+    };
+  }, [testPhase, answeredList, currentIndex, testQuestions]);
 
   // Per-Question Timer
   useEffect(() => {
@@ -120,7 +229,7 @@ export const AbTestPage: React.FC = () => {
     };
   }, [currentIndex, testPhase]);
 
-  // Focus input on question change
+  // Auto-focus input
   useEffect(() => {
     if (testPhase === 'testing' && inputRef.current) {
       inputRef.current.focus();
@@ -138,43 +247,6 @@ export const AbTestPage: React.FC = () => {
     return [];
   }, [activeQuestion]);
 
-  const buildQuestionSequence = (subject: 'math' | 'english' | 'all') => {
-    let eligiblePairs = AB_TWIN_PAIRS.filter((p) => {
-      if (subject === 'all') return true;
-      return p.subject === subject;
-    });
-
-    if (eligiblePairs.length === 0) eligiblePairs = AB_TWIN_PAIRS;
-
-    // Shuffle pairs
-    const shuffledPairs = shuffleArray([...eligiblePairs]);
-
-    // Create spaced blocks so twins are separated by multiple questions
-    const standardQuestions = shuffledPairs.map((pair) => ({ pair, question: pair.standard }));
-    const directQuestions = shuffledPairs.map((pair) => ({ pair, question: pair.direct }));
-
-    // Interleave with alternating order and spacing
-    const sequence: { pair: AbTwinPair; question: AbTwinQuestion }[] = [];
-    const maxLen = Math.max(standardQuestions.length, directQuestions.length);
-
-    for (let i = 0; i < maxLen; i++) {
-      if (i % 2 === 0) {
-        if (standardQuestions[i]) sequence.push(standardQuestions[i]);
-        if (directQuestions[(i + 2) % directQuestions.length]) {
-          sequence.push(directQuestions[(i + 2) % directQuestions.length]);
-        }
-      } else {
-        if (directQuestions[i]) sequence.push(directQuestions[i]);
-        if (standardQuestions[(i + 2) % standardQuestions.length]) {
-          sequence.push(standardQuestions[(i + 2) % standardQuestions.length]);
-        }
-      }
-    }
-
-    // Duplicate list if needed for longer tests
-    return [...sequence, ...shuffleArray(sequence)];
-  };
-
   const handleStartTest = () => {
     const studentObj = roster.find((s) => s.id === selectedStudentId) || null;
     const finalName = studentObj ? studentObj.name : guestName.trim() || 'Schüler/in';
@@ -187,11 +259,17 @@ export const AbTestPage: React.FC = () => {
       startSession(finalName);
     }
 
-    const sequence = buildQuestionSequence(subjectChoice);
+    const initialPairs = pickPairsForLevel(startingLevel, 2, new Set(), subjectChoice);
+    const initialUsed = new Set(initialPairs.map((p) => p.pairId));
+    const initialBlock = createInterleavedBlock(initialPairs[0], initialPairs[1]);
 
-    setTestQuestions(sequence);
+    setCurrentLevel(startingLevel);
+    setTestQuestions(initialBlock);
     setCurrentIndex(0);
     setAnsweredList([]);
+    setLevelProgression([]);
+    setUsedPairIds(initialUsed);
+    setIsFinishingWrapUp(false);
     setInputValue('');
     setRemainingTestSeconds(durationMinutes * 60);
     setTestStartTimestamp(Date.now());
@@ -212,6 +290,7 @@ export const AbTestPage: React.FC = () => {
       pairId: activeQuestionItem.pair.pairId,
       topic: activeQuestionItem.pair.topic,
       subject: activeQuestionItem.pair.subject,
+      level: activeQuestionItem.pair.level,
       variant: activeQuestion.variant,
       text: activeQuestion.text,
       userAnswer,
@@ -221,19 +300,110 @@ export const AbTestPage: React.FC = () => {
       answeredAtTimestamp: Date.now(),
     };
 
-    const nextList = [...answeredList, result];
-    setAnsweredList(nextList);
+    const nextAnsweredList = [...answeredList, result];
+    setAnsweredList(nextAnsweredList);
     setInputValue('');
 
-    const nextIdx = currentIndex + 1;
-    if (nextIdx < testQuestions.length) {
-      setCurrentIndex(nextIdx);
-    } else {
-      // Loop with more questions if time remains
-      const more = buildQuestionSequence(subjectChoice);
-      setTestQuestions([...testQuestions, ...more]);
-      setCurrentIndex(nextIdx);
+    // --- PAIR-BASED ADAPTIVE REGULATION CHECK ---
+    // Check if activeQuestionItem.pair is now complete with this answer
+    const currentPairAnswers = nextAnsweredList.filter((a) => a.pairId === activeQuestionItem.pair.pairId);
+    let nextLvl = currentLevel;
+
+    if (currentPairAnswers.length === 2) {
+      const isStdCorrect = currentPairAnswers.find((a) => a.variant === 'standard')?.isCorrect ?? false;
+      const isDirCorrect = currentPairAnswers.find((a) => a.variant === 'direct')?.isCorrect ?? false;
+
+      let outcome: 'both_correct' | 'both_incorrect' | 'mixed' = 'mixed';
+      let reason = 'Gemischte Leistung: Schwierigkeitsgrad bleibt unverändert.';
+
+      if (isStdCorrect && isDirCorrect) {
+        outcome = 'both_correct';
+        nextLvl = Math.min(6, currentLevel + 1);
+        reason = `Beide Varianten richtig gelöst! Schwierigkeit steigt auf Level ${nextLvl}.`;
+      } else if (!isStdCorrect && !isDirCorrect) {
+        outcome = 'both_incorrect';
+        nextLvl = Math.max(1, currentLevel - 1);
+        reason = `Beide Varianten verfehlt. Schwierigkeit sinkt auf Level ${nextLvl}, um Frust zu vermeiden.`;
+      }
+
+      if (outcome !== 'mixed') {
+        setCurrentLevel(nextLvl);
+      }
+
+      setLevelProgression((prev) => [
+        ...prev,
+        {
+          pairId: activeQuestionItem.pair.pairId,
+          topic: activeQuestionItem.pair.topic,
+          previousLevel: currentLevel,
+          newLevel: nextLvl,
+          reason,
+          outcome,
+          timestamp: Date.now(),
+        },
+      ]);
     }
+
+    const nextIdx = currentIndex + 1;
+
+    // Check if test is currently in wrap-up phase
+    if (isFinishingWrapUp) {
+      // Check if all answered pairs are complete
+      const incomplete = getIncompletePair(nextAnsweredList);
+      if (!incomplete) {
+        finishTest(nextAnsweredList, nextLvl);
+        return;
+      }
+    }
+
+    // Check if we need to schedule more questions into queue
+    if (nextIdx >= testQuestions.length - 1) {
+      const newPairs = pickPairsForLevel(nextLvl, 2, usedPairIds, subjectChoice);
+      const updatedUsed = new Set([...usedPairIds, ...newPairs.map((p) => p.pairId)]);
+      setUsedPairIds(updatedUsed);
+
+      const newBlock = createInterleavedBlock(newPairs[0], newPairs[1]);
+      setTestQuestions((prev) => [...prev, ...newBlock]);
+    }
+
+    setCurrentIndex(nextIdx);
+  };
+
+  // Helper to find any half-answered pair
+  const getIncompletePair = (answers: AbQuestionResult[]): { pairId: string; missingVariant: 'standard' | 'direct' } | null => {
+    const counts: Record<string, { standard?: boolean; direct?: boolean }> = {};
+    answers.forEach((a) => {
+      if (!counts[a.pairId]) counts[a.pairId] = {};
+      if (a.variant === 'standard') counts[a.pairId].standard = true;
+      if (a.variant === 'direct') counts[a.pairId].direct = true;
+    });
+
+    for (const [pairId, st] of Object.entries(counts)) {
+      if (st.standard && !st.direct) return { pairId, missingVariant: 'direct' };
+      if (st.direct && !st.standard) return { pairId, missingVariant: 'standard' };
+    }
+    return null;
+  };
+
+  const triggerTestWrapUp = () => {
+    const incomplete = getIncompletePair(answeredList);
+
+    if (incomplete) {
+      // Find the pair object and append its missing twin question next
+      const pairObj = AB_TWIN_PAIRS.find((p) => p.pairId === incomplete.pairId);
+      if (pairObj) {
+        const missingQuestion = incomplete.missingVariant === 'direct' ? pairObj.direct : pairObj.standard;
+        // Insert right at current index + 1
+        const updated = [...testQuestions];
+        updated.splice(currentIndex + 1, 0, { pair: pairObj, question: missingQuestion });
+        setTestQuestions(updated);
+        setIsFinishingWrapUp(true);
+        return;
+      }
+    }
+
+    // If no incomplete pairs or at least 2 completed pairs, finish
+    finishTest(answeredList, currentLevel);
   };
 
   const handleFinishEarly = () => {
@@ -241,10 +411,10 @@ export const AbTestPage: React.FC = () => {
       alert('Bitte beantworte mindestens 2 Aufgaben, um einen aussagekräftigen Vergleich zu sehen.');
       return;
     }
-    finishTest(answeredList);
+    triggerTestWrapUp();
   };
 
-  const finishTest = (finalAnsweredList: AbQuestionResult[]) => {
+  const finishTest = (finalAnsweredList: AbQuestionResult[], finalAdaptedLevel: number) => {
     if (questionTimerRef.current) clearInterval(questionTimerRef.current);
     if (testCountdownRef.current) clearInterval(testCountdownRef.current);
 
@@ -265,7 +435,7 @@ export const AbTestPage: React.FC = () => {
     const speedupSec = Math.round((stdAvgTime - dirAvgTime) * 10) / 10;
     const speedupPercent = stdAvgTime > 0 ? Math.round(((stdAvgTime - dirAvgTime) / stdAvgTime) * 1000) / 10 : 0;
 
-    // --- ATTENTION SPAN & FATIGUE ANALYSIS ---
+    // --- ATTENTION SPAN ANALYSIS ---
     let attentionAnalysis: AttentionAnalysis | undefined = undefined;
     if (finalAnsweredList.length >= 4) {
       const halfIndex = Math.floor(finalAnsweredList.length / 2);
@@ -315,6 +485,13 @@ export const AbTestPage: React.FC = () => {
     const pairResults: AbPairResult[] = [];
     Object.values(pairMap).forEach(({ pair, standard, direct }) => {
       if (standard || direct) {
+        let pairOutcome: 'both_correct' | 'both_incorrect' | 'mixed' | undefined = undefined;
+        if (standard && direct) {
+          if (standard.isCorrect && direct.isCorrect) pairOutcome = 'both_correct';
+          else if (!standard.isCorrect && !direct.isCorrect) pairOutcome = 'both_incorrect';
+          else pairOutcome = 'mixed';
+        }
+
         pairResults.push({
           pairId: pair.pairId,
           topic: pair.topic,
@@ -323,11 +500,12 @@ export const AbTestPage: React.FC = () => {
           conceptDescription: pair.conceptDescription,
           standard,
           direct,
+          pairOutcome,
         });
       }
     });
 
-    // Determine practical verdict
+    // Practical Verdict
     let verdict: 'recommend_direct' | 'recommend_standard' | 'neutral' = 'neutral';
     let verdictTitle = 'Beide Aufgabenformate funktionieren gut';
     let verdictDescription = 'Die Trefferquote und Bearbeitungszeit waren bei Textaufgaben und direkten Formeln ähnlich.';
@@ -354,6 +532,9 @@ export const AbTestPage: React.FC = () => {
       accuracyGainPercent: accGainPercent,
       speedupSeconds: speedupSec,
       speedupPercent,
+      startingLevel,
+      adaptedLevel: finalAdaptedLevel,
+      levelProgression,
       attentionAnalysis,
       verdict,
       verdictTitle,
@@ -367,6 +548,8 @@ export const AbTestPage: React.FC = () => {
       timestamp: new Date().toISOString(),
       studentId: state.currentStudent?.id || selectedStudentId || undefined,
       studentName: state.currentStudent?.name || guestName.trim() || 'Schüler/in',
+      startingLevel,
+      adaptedLevel: finalAdaptedLevel,
       durationMinutes,
       actualDurationSeconds: actualDurationSec,
       subject: subjectChoice,
@@ -439,17 +622,17 @@ export const AbTestPage: React.FC = () => {
           }}
         >
           <h3 style={{ margin: '0 0 0.75rem 0', color: '#6D28D9', fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Sparkles size={18} color="#7C3AED" /> So funktioniert der Aufgaben-Check:
+            <Sparkles size={18} color="#7C3AED" /> So funktioniert die automatische Schwierigkeits-Regulierung:
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', fontSize: '0.9rem', color: '#4C1D95' }}>
             <div>
-              <strong>1. Durchmischte Aufgaben:</strong> Gleiche Themen werden abwechselnd als Textaufgabe und als kurze Formel gestellt.
+              <strong>1. Passender Einstieg:</strong> Der Test startet automatisch passend zur Klassenstufe deines Schülers.
             </div>
             <div>
-              <strong>2. Volle Testzeit (5–10 Min):</strong> Der Test läuft über die gewählte Zeit und analysiert auch die Konzentration.
+              <strong>2. Paarweise Regulierung:</strong> Werden beide Zwillingsvarianten gemeistert, steigt das Level; bei Überforderung passt sich das Level sofort nach unten an.
             </div>
             <div>
-              <strong>3. Sofortiger Praxis-Tipp:</strong> Du erfährst, welches Format dem Schüler mehr Sicherheit & Tempo gibt.
+              <strong>3. Auswertung & Praxistipp:</strong> Du erfährst, welches Aufgabenformat dem Schüler mehr Sicherheit & Tempo gibt.
             </div>
           </div>
         </div>
@@ -485,10 +668,50 @@ export const AbTestPage: React.FC = () => {
             )}
           </div>
 
+          {/* Starting Difficulty Level */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+              <label style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Sliders size={16} color="#7C3AED" /> 2. Start-Schwierigkeit:
+              </label>
+              <span style={{ fontSize: '0.8rem', color: '#6B7280' }}>
+                (Wird während des Tests automatisch feinfühlig reguliert)
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.5rem' }}>
+              {[
+                { lvl: 1, label: 'Level 1', sub: 'Klasse 1–2' },
+                { lvl: 2, label: 'Level 2', sub: 'Klasse 3–4' },
+                { lvl: 3, label: 'Level 3', sub: 'Klasse 5–6' },
+                { lvl: 4, label: 'Level 4', sub: 'Klasse 7–8' },
+                { lvl: 5, label: 'Level 5', sub: 'Klasse 9–10' },
+              ].map((item) => (
+                <button
+                  key={item.lvl}
+                  type="button"
+                  onClick={() => setStartingLevel(item.lvl)}
+                  style={{
+                    padding: '0.6rem 0.5rem',
+                    borderRadius: '0.5rem',
+                    border: `2px solid ${startingLevel === item.lvl ? '#7C3AED' : '#E5E7EB'}`,
+                    backgroundColor: startingLevel === item.lvl ? '#F5F3FF' : '#FFFFFF',
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: startingLevel === item.lvl ? '#6D28D9' : '#1F2937' }}>
+                    {item.label}
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: '#6B7280' }}>{item.sub}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Subject Selection */}
           <div>
             <label style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem', fontSize: '0.95rem' }}>
-              2. Fachbereich:
+              3. Fachbereich:
             </label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
               {(
@@ -525,7 +748,7 @@ export const AbTestPage: React.FC = () => {
           {/* Test Duration */}
           <div>
             <label style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem', fontSize: '0.95rem' }}>
-              3. Testdauer:
+              4. Testdauer:
             </label>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               {[5, 7.5, 10].map((mins) => (
@@ -583,6 +806,28 @@ export const AbTestPage: React.FC = () => {
 
     return (
       <div className="card fade-in" style={{ maxWidth: '850px', margin: '0 auto', padding: '2rem' }}>
+        {/* Wrap-up notification banner if closing final twin */}
+        {isFinishingWrapUp && (
+          <div
+            style={{
+              backgroundColor: '#FEF3C7',
+              border: '1px solid #FCD34D',
+              color: '#92400E',
+              padding: '0.6rem 1rem',
+              borderRadius: '0.5rem',
+              marginBottom: '1rem',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+            }}
+          >
+            <Sparkles size={16} color="#D97706" />
+            Letzte Zwillingsaufgabe: Bitte noch beantworten, um den Aufgabenvergleich abzuschließen!
+          </div>
+        )}
+
         {/* Top bar with full test countdown & early finish */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -598,6 +843,9 @@ export const AbTestPage: React.FC = () => {
               }}
             >
               {isDirect ? '⚡ Direkte Aufgabe' : '📖 Textaufgabe'}
+            </span>
+            <span style={{ fontSize: '0.82rem', backgroundColor: '#F3E8FF', color: '#6D28D9', padding: '0.25rem 0.65rem', borderRadius: '8px', fontWeight: 700 }}>
+              Level {activeQuestionItem.pair.level}
             </span>
             <span style={{ fontSize: '0.85rem', color: '#64748B', fontWeight: 600 }}>
               Aufgabe #{answeredList.length + 1}
@@ -833,6 +1081,37 @@ export const AbTestPage: React.FC = () => {
           </div>
         </div>
 
+        {/* DIFFICULTY PROGRESSION BADGE */}
+        <div
+          style={{
+            backgroundColor: '#F8FAFC',
+            border: '1px solid #E2E8F0',
+            borderRadius: '0.75rem',
+            padding: '1rem 1.25rem',
+            marginBottom: '2rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '1rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <TrendingUp size={20} color="#6366F1" />
+            <div>
+              <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#1E293B' }}>
+                Schwierigkeits-Regulierung:
+              </span>
+              <span style={{ marginLeft: '0.5rem', fontSize: '0.9rem', color: '#475569' }}>
+                Gestartet auf <strong>Level {summary.startingLevel}</strong> ➔ Eingependelt auf <strong>Level {summary.adaptedLevel}</strong>
+              </span>
+            </div>
+          </div>
+          <span style={{ fontSize: '0.8rem', color: '#64748B', backgroundColor: '#EDE9FE', padding: '0.25rem 0.65rem', borderRadius: '6px', fontWeight: 600 }}>
+            {summary.levelProgression?.length || 0} Level-Anpassungen im Test
+          </span>
+        </div>
+
         {/* ATTENTION SPAN & FATIGUE INSIGHT CARD */}
         {summary.attentionAnalysis && (
           <div
@@ -1009,6 +1288,9 @@ export const AbTestPage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                     <span style={{ fontWeight: 800, color: '#6366F1' }}>#{idx + 1}</span>
                     <span style={{ fontWeight: 700, color: '#1E293B' }}>{pr.topic}</span>
+                    <span style={{ fontSize: '0.75rem', backgroundColor: '#E0E7FF', color: '#4338CA', padding: '0.15rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
+                      Level {pr.level}
+                    </span>
                     <span style={{ fontSize: '0.8rem', color: '#64748B' }}>({pr.conceptDescription})</span>
                   </div>
 

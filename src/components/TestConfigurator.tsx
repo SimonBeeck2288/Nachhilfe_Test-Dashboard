@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useTestSession } from '../context/TestSessionContext';
+import { useTestSession, type ActiveTestModule } from '../context/TestSessionContext';
 import { getStudentRoster } from '../utils/studentRoster';
 import type { StudentProfile } from '../types/student';
 import type { CustomTestConfig } from '../types/config';
@@ -61,15 +61,7 @@ const ENGLISH_TOPICS = [
 
 export const TestConfigurator: React.FC<{ onCancel?: () => void }> = ({ onCancel }) => {
   const navigate = useNavigate();
-  const {
-    state,
-    setCustomTestConfig,
-    selectStudent,
-    startSession,
-    clearSession,
-    setMathLevel,
-    setEnglishLevel,
-  } = useTestSession();
+  const { state, startSession } = useTestSession();
 
   const [roster, setRoster] = useState<StudentProfile[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(state.currentStudent?.id || null);
@@ -173,11 +165,34 @@ export const TestConfigurator: React.FC<{ onCancel?: () => void }> = ({ onCancel
       isAbModeTest,
     };
 
-    setCustomTestConfig(newConfig);
-    setMathLevel(startingLevel);
-    setEnglishLevel(startingLevel);
+    // Determine target route and module based on subject configuration and A/B mode
+    let targetRoute = '/warmup';
+    let targetModule: ActiveTestModule = 'warmup';
 
-    clearSession();
+    if (isAbModeTest) {
+      if (subject === 'english') {
+        targetRoute = '/english';
+        targetModule = 'english';
+      } else {
+        // Math default or combined (all) starts at math module
+        targetRoute = '/math';
+        targetModule = 'math';
+      }
+    } else {
+      if (subject === 'math') {
+        targetRoute = '/math';
+        targetModule = 'math';
+      } else if (subject === 'english') {
+        targetRoute = '/english';
+        targetModule = 'english';
+      } else if (subject === 'cognition') {
+        targetRoute = '/cognition';
+        targetModule = 'cognition';
+      } else {
+        targetRoute = '/warmup';
+        targetModule = 'warmup';
+      }
+    }
 
     // Student selection
     let activeStudent: StudentProfile | null = null;
@@ -185,36 +200,12 @@ export const TestConfigurator: React.FC<{ onCancel?: () => void }> = ({ onCancel
       activeStudent = roster.find((s) => s.id === selectedStudentId) || null;
     }
 
-    if (activeStudent) {
-      selectStudent(activeStudent);
-      startSession(activeStudent);
-    } else if (guestName.trim()) {
-      selectStudent(null);
-      startSession(guestName.trim());
-    } else {
-      selectStudent(null);
-      startSession('Gast-Schüler');
-    }
+    const studentParam = activeStudent || (guestName.trim() ? guestName.trim() : 'Gast-Schüler');
 
-    // Navigation based on subject configuration and A/B mode
-    if (isAbModeTest) {
-      if (subject === 'english') {
-        navigate('/english');
-      } else {
-        // Math default or combined (all) starts at math module
-        navigate('/math');
-      }
-    } else {
-      if (subject === 'math') {
-        navigate('/math');
-      } else if (subject === 'english') {
-        navigate('/english');
-      } else if (subject === 'cognition') {
-        navigate('/cognition');
-      } else {
-        navigate('/warmup');
-      }
-    }
+    // Atomically start session with student, target route, target module, and customConfig
+    startSession(studentParam, targetRoute, targetModule, newConfig);
+
+    navigate(targetRoute);
   };
 
   return (

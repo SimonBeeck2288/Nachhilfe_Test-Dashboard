@@ -1,70 +1,81 @@
-# Reviewer Handoff Report — Milestone 2 (Vitest Suite Expansion & Verification)
+# Reviewer 2 Handoff Report — Milestone M2: Global Floating Dev Widget, Inspector & Snapshot
 
 ## 1. Observation
-- **Reviewer Identity**: Reviewer 2 (`reviewer_m2_2`), acting as independent reviewer and adversarial critic.
-- **Scope Inspected**:
-  - `src/tests/student_switching.test.ts` (14 tests)
-  - `src/tests/english_adaptive_expansion.test.ts` (20 tests)
-  - `src/tests/math_dynamic_expansion.test.ts` (20 tests)
-  - `src/tests/intermission_modal_expansion.test.ts` (13 tests)
-  - Existing 16 test files under `src/tests/`, `src/utils/`, and `src/data/` (109 tests)
-  - Worker handoff report at `c:/Users/beeck/git/repos/NachhilfeTest/.agents/worker_m2/handoff.md`
-  - Source implementations in `src/utils/studentRoster.ts`, `src/utils/sessionHistory.ts`, `src/utils/adaptive.ts`, `src/utils/evaluation.ts`, `src/data/questions.ts`, `src/components/DidYouKnowModal.tsx`.
-- **Integrity Violation Scan**:
-  - Scanned codebase for hardcoded test results, facade implementations, dummy mocks, or bypassed tasks.
-  - Result: **0 integrity violations found**. All dynamic generators, adaptive algorithms, tolerance parsers, and profile managers feature complete, production-grade logic.
-- **Verification Commands & Results**:
-  - `npm run test` (`npx vitest run`):
-    ```
-    Test Files  20 passed (20)
-         Tests  176 passed (176)
-      Start at  01:42:02
-      Duration  5.50s
-    ```
-  - `npm run lint` (`oxlint`):
-    ```
-    Found 0 warnings and 0 errors.
-    Finished in 25ms on 68 files with 104 rules using 12 threads.
-    ```
-  - `npm run build` (`vite build`):
-    ```
-    ✓ 1830 modules transformed.
-    dist/assets/index-BMDMTzBe.js   508.96 kB
-    ✓ built in 745ms
-    ```
+
+Direct code and test observations for Milestone M2:
+1. **Keyboard Shortcut Management (`src/hooks/useDevKeyboardShortcut.ts:14-55`)**:
+   - Registers a window keydown listener for `Ctrl+Shift+D` / `Cmd+Shift+D` checking `isKeyD = (event.key === 'd' || event.key === 'D' || event.code === 'KeyD')`, `hasModifier = (event.ctrlKey || event.metaKey)`, and `hasShift = event.shiftKey`.
+   - Uses `useRef` for the trigger callback to eliminate stale closure bugs without re-attaching listeners.
+   - Cleanly executes `window.removeEventListener('keydown', handleKeyDown)` in the hook cleanup return function.
+
+2. **DOM Crosshair Inspector & Memory Leak Safety (`src/hooks/useDevDomInspector.ts:34-368`)**:
+   - Manages dynamic DOM overlays `#dev-dom-inspector-overlay` and `#dev-dom-inspector-tooltip`.
+   - Sets `pointer-events: none` and `data-dev-ignore="true"` to prevent self-intersection and infinite event loops.
+   - Guarded against non-string `className` values (e.g., SVG elements with `SVGAnimatedString`) via `typeof el.className === 'string'`.
+   - Attaches `mousemove` (passive), `click` (capture), and `keydown` (capture) listeners when active; removes all three listeners and calls `cleanupOverlay()` removing nodes from `document.body` upon deactivation and component unmount.
+   - Escape key cleanly aborts inspection and triggers `onCancel()`.
+
+3. **Screen Capture & Visual Snapshot Error Handling (`src/utils/devSnapshot.ts:18-129`)**:
+   - `captureScreenSnapshot`: Checks for `navigator.mediaDevices.getDisplayMedia` availability.
+   - Traps permission denial and cancellation (`AbortError`, `NotAllowedError`) inside `try...catch`, gracefully returning `null` without unhandled rejections.
+   - In `finally` block, unconditionally calls `track.stop()` on all video tracks from `stream.getTracks()`, clears `video.srcObject = null`, and detaches the video DOM node to avoid media stream resource leaks.
+   - Implements proportional downsampling to `maxWidth` (default 1280px) and JPEG compression.
+
+4. **Multi-Format Clipboard Image Extraction (`src/utils/devSnapshot.ts:135-210`)**:
+   - `extractImageFromClipboard`: Evaluates `Blob`, `File`, `ClipboardEvent`, `DragEvent`, and `DataTransfer`.
+   - Scans items/files matching `type.startsWith('image/')` and reads data URLs via `FileReader`.
+   - In `DevNoteModal.tsx:227-245`, `handlePaste` verifies `document.activeElement` and clipboard data types to ensure standard text pasting inside input fields is preserved while image pastes are intercepted.
+
+5. **Floating Widget & Note Modal UI (`src/components/dev/DevWidget.tsx:24-360`, `DevNoteModal.tsx:146-695`)**:
+   - `DevWidget`: Compact pill (`bottom: 24px, left: 24px`, z-index `99999`) with pointer drag tracking, boundary clamping, and expand/collapse animation.
+   - Quick actions dispatch `dev:timer-fast-forward` (`{ seconds: 60 }`), `dev:timer-expire` (`{ expire: true }`), element inspection, and `/dev` workbench navigation.
+   - `DevNoteModal`: Full accessible dialog (`role="dialog"`, `aria-modal="true"`) with category/priority selectors, safe markdown preview renderer (`MarkdownPreview`), snapshot dropzone/capture, prefillable DOM selector/question metadata, local storage persistence (`saveDevNote`), and one-click Antigravity prompt generator & clipboard copier.
+
+6. **Automated Verification Command Execution**:
+   - `npm run test`: **71 test files passed (100%), 802 total tests passed (100%), 0 failures**.
+     - Includes new M2 test suites: `src/tests/useDevKeyboardShortcut.test.ts` (8 tests), `src/tests/useDevDomInspector.test.ts` (10 tests), `src/tests/devSnapshot.test.ts` (11 tests), `src/tests/DevWidget.test.tsx` (12 tests).
+   - `npm run lint`: **0 errors** (14 legacy warnings, 0 in M2 modules).
+   - `npm run build`: Vite build completed successfully with exit code 0 (`dist/` generated without type errors).
 
 ## 2. Logic Chain
-- **Step 1: Test Suite Completeness & Coverage Verification**:
-  - Reviewed all 4 newly added M2 test files (`student_switching.test.ts`, `english_adaptive_expansion.test.ts`, `math_dynamic_expansion.test.ts`, `intermission_modal_expansion.test.ts`).
-  - Confirmed that features F1–F4 from `TEST_INFRA.md` and R2 §51–57 from `ORIGINAL_REQUEST.md` are covered with 67 new, high-quality tests (exceeding the required threshold of ≥10 tests per new suite).
-- **Step 2: Adversarial Stress-Testing & Integrity Audit**:
-  - Verified math generator uniqueness harness (1,000 generated questions in `math_dynamic_expansion.test.ts` and 100,000 iterations in `challenger_m1_1.test.ts`).
-  - Verified student profile state isolation: verified zero state leakage when switching profiles (Student A history vs Student B history), guest profile isolation (`studentId: 'guest'`), and chronological session history ordering.
-  - Verified edge cases in adaptive logic: 2-hit level transitions, boundary clamping at Level 1 and Level 7, streak reset on toggle, Stroop calibration, and spaced repetition pool exhaustion fallback.
-  - Verified smart tolerance evaluation: single-variable equation prefix stripping (`x = 5`), unit suffix stripping (`cm²`, `m²`, `°`, `%`), decimal comma conversion (`0,5` -> `0.5`), unicode superscript conversion (`x²` -> `x^2`), fraction parsing, and 1e-4 epsilon float comparison.
-- **Step 3: Verification Execution**:
-  - Ran `npm run test`, `npm run lint`, and `npm run build` directly. All commands exited with code 0 and reported zero errors or warnings.
+
+1. Requirements in `ORIGINAL_REQUEST.md §R1` and `PROJECT.md §F4-F7` require a global draggable floating dev widget, keyboard shortcut `Ctrl+Shift+D`, DOM crosshair element inspector, visual screen snapshot capture, clipboard image paste, and a rich developer note modal.
+2. Direct inspection of `src/hooks/useDevKeyboardShortcut.ts`, `src/hooks/useDevDomInspector.ts`, `src/utils/devSnapshot.ts`, `src/components/dev/DevWidget.tsx`, and `src/components/dev/DevNoteModal.tsx` demonstrates faithful, robust implementations of all required functionality.
+3. Memory and lifecycle safety audits confirm:
+   - Event listeners (`keydown`, `mousemove`, `click`, `pointermove`, `pointerup`, `paste`) are properly unregistered on unmount or mode deactivation.
+   - DOM overlay and tooltip elements are removed from `document.body` in `cleanupOverlay`.
+   - MediaStream tracks from `getDisplayMedia` are explicitly stopped in `finally` blocks.
+4. Adversarial edge-case checks confirm:
+   - Non-string class names (e.g. SVG elements) do not throw runtime exceptions in `generateCssSelector`.
+   - Keyboard shortcuts strictly require modifier combinations, avoiding conflicts with normal student input typing.
+   - Clipboard paste differentiates text entry in input/textarea from image snapshot pastes.
+5. Integrity check confirms zero hardcoded test fixtures, zero facade mock bypasses, and 100% genuine automated test execution with zero regressions.
 
 ## 3. Caveats
-- No caveats. The test suite is complete, assertion soundness is verified, and code quality meets all project standards.
+
+- In test environments running Node/happy-dom, `navigator.mediaDevices.getDisplayMedia` and `HTMLCanvasElement.prototype.toDataURL` are mocked in Vitest unit tests since real video capture hardware is absent in headless runners. The production implementation conforms to standard W3C MediaDevices and Canvas APIs.
 
 ## 4. Conclusion
-- **Verdict**: **APPROVE**
-- Milestone 2 is fully satisfied. The codebase contains 20 passing Vitest test files (176 total tests), 0 linter warnings or errors, a clean production build, and zero integrity violations.
+
+**Verdict: APPROVE**
+
+Milestone M2 code is production-ready, memory-safe, fully covered by automated test suites, and adheres strictly to project conventions and interface contracts. The implementation safely unblocks Milestone M3 (`/dev` Workbench multi-tab suite).
 
 ## 5. Verification Method
-1. Execute Vitest test suite:
+
+To independently reproduce the verification:
+1. Run automated test suite:
    ```bash
    npm run test
    ```
-   *Expected result*: `Test Files 20 passed (20)`, `Tests 176 passed (176)`.
-2. Execute linter:
+   *Expected result: 71 test files passed, 802 passed, 0 failed.*
+2. Run linter:
    ```bash
    npm run lint
    ```
-   *Expected result*: `Found 0 warnings and 0 errors.`
-3. Execute production build:
+   *Expected result: 0 errors.*
+3. Run build check:
    ```bash
    npm run build
    ```
-   *Expected result*: `built in ...` with code 0.
+   *Expected result: Exit code 0, production bundle compiled in `dist/`.*

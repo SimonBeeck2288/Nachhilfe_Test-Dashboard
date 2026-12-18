@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTestSession } from '../context/TestSessionContext';
 
 const LevelProposal: React.FC = () => {
   const navigate = useNavigate();
-  const { state, setMathLevel, setEnglishLevel } = useTestSession();
+  const { state, setMathLevel, setEnglishLevel, setActiveTestProgress, finishTest } = useTestSession();
 
-  const cognAnswers = state.answers.filter((a) => a.subject === 'cognition');
+  useEffect(() => {
+    setActiveTestProgress('level-proposal', '/level-proposal', 0);
+  }, [setActiveTestProgress]);
+
+  const cognAnswers = state.answers ? state.answers.filter((a) => a.subject === 'cognition') : [];
   const totalTrials = cognAnswers.length;
   const correctTrials = cognAnswers.filter((a) => a.isCorrect).length;
   const accuracy = totalTrials > 0 ? (correctTrials / totalTrials) * 100 : 100;
@@ -35,10 +39,42 @@ const LevelProposal: React.FC = () => {
       : 'Sorgfältige / bedächtige Bearbeitung';
 
   const handleStartSubjectTests = () => {
+    if (state.customTestConfig?.subject === 'cognition') {
+      finishTest();
+      navigate('/dashboard');
+      return;
+    }
+    if (state.customTestConfig?.subject === 'english') {
+      setEnglishLevel(selectedEnglishLevel);
+      setActiveTestProgress('english', '/english', 0);
+      navigate('/english');
+      return;
+    }
     setMathLevel(selectedMathLevel);
     setEnglishLevel(selectedEnglishLevel);
+    setActiveTestProgress('math', '/math', 0);
     navigate('/math');
   };
+
+  // Keyboard shortcut support (Enter key)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        const target = e.target as HTMLElement | null;
+        if (target && target.tagName === 'SELECT') return;
+        e.preventDefault();
+        handleStartSubjectTests();
+      }
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('keydown', handleKeyDown);
+        }
+      };
+    }
+  });
 
   return (
     <div className="card fade-in" style={{ maxWidth: '800px', margin: '0 auto' }}>
@@ -161,8 +197,16 @@ const LevelProposal: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '2rem' }}>
-        <button className="btn btn-primary" onClick={handleStartSubjectTests}>
-          Einstufung bestätigen & Mathe-Test starten
+        <button
+          className="btn btn-primary"
+          onClick={handleStartSubjectTests}
+          autoFocus
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}
+        >
+          <span>Einstufung bestätigen & Mathe-Test starten</span>
+          <kbd style={{ fontSize: '0.75rem', opacity: 0.85, padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)' }}>
+            ↵
+          </kbd>
         </button>
       </div>
     </div>

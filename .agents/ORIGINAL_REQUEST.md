@@ -1,32 +1,41 @@
 # Original User Request
 
-## Initial Request — 2026-08-17T18:52:01Z
+## 2026-08-24T02:12:56Z
 
-Implement a 5–10 minute Neurodiversity A/B Comparison Diagnostic Test mode in the Nachhilfe Test Dashboard that compares student comprehension and solving speed between standard narrative questions and direct & sensory-reduced ("Direkt & Reizarm") questions.
+Build a real-browser test agent and Playwright E2E testing suite for the diagnostic tutoring web application, supporting multi-student golden path workflows, full-app route audits, a11y/visual regression verification, chaos/adversarial input fuzzing, and interactive Developer Workbench (/dev) integration.
 
-### R1. A/B Diagnostic Test Mode Configuration & Preset
-Add a preset in `TestConfigurator.tsx` ("⚡ A/B Diagnose: Standard vs. Direkt & Reizarm") that configures:
-- Configurable 5–10 min timer (slider / options for 5 min, 7.5 min, 10 min) with adaptive difficulty starting at the student's level.
-- Subject selection (Math by default, with English or Combined options).
-- `isAbModeTest: true` flag in `CustomTestConfig`.
+Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard
+Integrity mode: development
 
-### R2. Interleaved Blind Question Delivery
-During an A/B test in `ModuleMath.tsx` and `ModuleEnglish.tsx`:
-- Seamlessly alternate / randomly interleave between standard questions (with story contexts/narrative phrasing) and direct questions (clean mathematical formulas / direct phrasing).
-- Execute as a blind test (do not display mode badges to the student during the test to prevent psychological bias).
-- Tag each answer with `modeVariant: 'standard' | 'direct'` in `AnswerRecord`.
+## Requirements
 
-### R3. Comparative Analytics & Auto-Recommendation
-Compute and persist A/B comparison metrics in test session state and history:
-- Side-by-side comparison of Standard vs. Direkt & Reizarm: Accuracy (%), Average response time (seconds), Total attempted/correct.
-- Delta metrics (accuracy gain %, speedup %).
-- Dedicated `AbTestComparisonCard.tsx` component in `Dashboard.tsx` with a 1-click action: "Direkt & Reizarm Modus dauerhaft für [Schüler] aktivieren", which updates the student's profile in local storage.
+### R1. Deterministic Playwright E2E Test Suite
+Implement Playwright browser tests covering:
+- **Golden Path Multi-Student Flow**: Student profile setup → Module 1 test → dynamic timer fast-forward / expiration → break minigame → Module 2 → score evaluation dashboard → student switch → second independent diagnostic session with data isolation check.
+- **Full-App Route & Layout Audit**: Crawl all application routes (`/`, `/test`, `/dashboard`, `/analytics`, `/concept-lab`, `/history`, `/dev`, `/settings`) across desktop, tablet, and mobile viewports verifying zero console errors, zero broken layouts, and valid KaTeX formula rendering.
+- **Accessibility & Visual Mode Matrix**: Real browser validation of Dyslexia Font, High Contrast, Large Text, and Dark Mode themes.
+- **Chaos & Adversarial Fuzzing**: Stress test numeric/formula inputs, calculator operations (scientific, edge cases, zero division), rapid button multi-clicks, and browser back/forward history navigation during active sessions.
+- **Persistence & Sync Resilience**: LocalStorage integrity, JSON backup export/import verification, and offline state retention across hard page reloads.
 
-### R4. Printable Diagnostic Report Integration
-Add an A/B Comparison section to `DiagnosticReportPrint.tsx` displaying the comparative findings and recommendations for parents/tutors.
+### R2. Autonomous Goal-Oriented Browser Test Agent
+Create a standalone script (`scripts/test-agent.ts`) that runs a real Chromium browser instance (headed or headless) with an intelligent state-machine driver to autonomously explore the app, execute natural language / sequence goals (e.g. "create student -> complete math test -> export backup"), validate UI state transitions, and detect anomalies.
 
-## Mandatory User Rules & Constraints
-- AGENTS.md: Every time code is updated, added, or modified, run `npm run test` and `npm run lint` before finishing the task to prevent regression errors.
-- 100% of all test suites (`npm run test`) must pass cleanly with zero regressions.
-- Linter check (`npm run lint`) must pass with zero errors.
-- New unit and integration tests added in `src/tests/ab_mode_test.test.ts` verifying mode alternation, answer tagging with `modeVariant`, calculation of comparative accuracy/speed metrics, and auto-recommendation conditions.
+### R3. Developer Workbench (`/dev`) Integration
+Add a dedicated "🤖 Test Agent" tab in `DevWorkbench.tsx` allowing developers to inspect past test runs, launch test scenarios, view test traces/recordings, and automatically sync detected UI/runtime anomalies into the Dev Workbench **Issue Hub** (`devNotes.ts`) with ready-to-use reproduction prompts.
+
+### R4. Quality Gate & Feature Test Registration
+Register the new capability as a feature test case in `src/data/devFeatureTestCases.ts` in compliance with `AGENTS.md`. Ensure all existing Vitest test suites, oxlint linter, and Vite production builds pass with 100% success and 0 errors.
+
+## Acceptance Criteria
+
+### Automated Verification
+- [ ] `npm run test` passes with 100% of test suites and 0 regressions.
+- [ ] `npm run lint` completes with 0 errors.
+- [ ] `npm run build` bundles cleanly with 0 TypeScript or Vite compilation errors.
+- [ ] `npx playwright test` (or `npm run test:e2e`) runs all E2E test suites in headless Chromium and passes 100%.
+- [ ] `npm run test:agent` executes the autonomous agent flow and completes successfully.
+
+### Functional Verification
+- [ ] Running in headed mode (`npm run test:e2e:headed`) displays a visible Chromium browser window executing test actions.
+- [ ] Switching between students retains isolated diagnostic records and accurate grade analytics.
+- [ ] Navigating to `/dev` displays the "🤖 Test Agent" tab with full test suite management controls and Issue Hub integration.

@@ -1,68 +1,111 @@
-# Handoff Report — Challenger M5 (Instance 2)
+# Handoff Report — Challenger 2 (Milestone M5: E2E Test Suite & Adversarial Hardening)
 
 ## 1. Observation
 
-### 1.1 Empirical Command Verification
-1. **Test Suite Execution (`npm run test -- --run`)**:
-   - **Command Output**: `42 passed (42 test files), 350 passed (350 total tests), 0 failed`.
-   - **Duration**: ~2.32s.
-   - **Result**: 100% test pass rate across all unit, integration, edge-case, and stress test suites.
+Direct empirical observations from executing the quality gates, test suite, and stress harnesses:
 
-2. **Static Linter Execution (`npm run lint`)**:
-   - **Command Output**: `Found 5 warnings and 0 errors. Finished in 23ms on 98 files`.
-   - **Result**: 0 lint errors across the entire codebase.
+### 1.1 Automated Test Suite Execution (`npx vitest run`)
+- **Command Executed:** `npx vitest run`
+- **Result:** Code `0` (Success)
+- **Verbatim Output:**
+  ```
+   Test Files  82 passed (82)
+        Tests  1013 passed (1013)
+     Start at  22:54:37
+     Duration  14.78s (transform 6.88s, setup 0ms, import 24.34s, tests 19.06s, environment 62.66s)
+  ```
+- **New Adversarial E2E Suite:** `src/tests/challenger_m5_2_workbench_adversarial_e2e.test.tsx` (14 tests passed in 832ms).
 
-3. **Production Build Execution (`npm run build`)**:
-   - **Command Output**: `vite v8.2.0 building client environment... built in 516ms`.
-   - **Result**: 0 TypeScript or Vite compilation errors; production bundle successfully generated in `dist/`.
+### 1.2 Linter Verification (`npm run lint`)
+- **Command Executed:** `npm run lint` (using `oxlint`)
+- **Result:** Code `0` (0 errors, 15 warnings on legacy components)
+- **Verbatim Output:**
+  ```
+  Found 15 warnings and 0 errors.
+  Finished in 73ms on 180 files with 104 rules using 10 threads.
+  ```
 
-### 1.2 Documentation vs. Codebase Contract Audit
+### 1.3 Production Build Verification (`npm run build`)
+- **Command Executed:** `npm run build` (using `vite build`)
+- **Result:** Code `0` (Success)
+- **Verbatim Output:**
+  ```
+  vite v8.2.0 building client environment for production...
+  transforming...✓ 1878 modules transformed.
+  rendering chunks...
+  computing gzip size...
+  dist/index.html                   0.46 kB │ gzip:   0.29 kB
+  dist/assets/index-BnHUZASF.css    4.35 kB │ gzip:   1.58 kB
+  dist/assets/index-BbYc4kOF.js   992.70 kB │ gzip: 250.66 kB
+  ✓ built in 741ms
+  ```
 
-| Documented Contract / Path | Location in Docs (`AI_PROMPT_GUIDELINES.md` / `PROJECT.md`) | Actual Codebase File & Implementation | Status |
-|----------------------------|-------------------------------------------------------------|---------------------------------------|--------|
-| **Gemini Gem URL** | `https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing` | `src/utils/aiPromptGenerator.ts:137`: `buildGeminiGemUrl()` returns exact URL | **VERIFIED MATCH** |
-| **Prompt Modes** | `export type PromptMode = 'socratic' \| 'personalized' \| 'practice_tasks';` | `src/utils/aiPromptGenerator.ts:3`: Exact match | **VERIFIED MATCH** |
-| **AiPromptContext Interface** | Fields: `studentProfile`, `performanceData` (`strengths`, `weaknesses`, `topicAccuracy`, `gradeLevel`), `questionContext` (`subject`, `topic`, `level`, `questionText`, `userAnswer`, `correctAnswer`, `explanation`) | `src/utils/aiPromptGenerator.ts:5-22`: Exact match | **VERIFIED MATCH** |
-| **AiPromptModalProps Interface** | Fields: `isOpen: boolean; onClose: () => void; context: AiPromptContext; initialMode?: PromptMode;` | `src/components/AiPromptModal.tsx:22-27`: Exact match | **VERIFIED MATCH** |
-| **Sidecar Window Dimensions** | `480x750` popup window | `src/components/AiPromptModal.tsx:124-125`: `window.open(gemUrl, '_blank', 'width=480,height=750,resizable=yes,scrollbars=yes')` | **VERIFIED MATCH** |
-| **StudentProfile Extension** | Fields: `hobbies?: string[]`, `learningPreferences?: string[]`, `customNotes?: string` | `src/types/student.ts:8-10`: Exact match | **VERIFIED MATCH** |
-| **Roster Management & Fallbacks** | Storage key `diagnostic_student_roster`, fallback defaults (`[]` for arrays, `''` for customNotes), in-memory fallback | `src/utils/studentRoster.ts:3-199`: Implements full CRUD, migration defaults, and memory fallback when localStorage is unavailable | **VERIFIED MATCH** |
-| **PracticeSessionView Integration** | Feedback banner button `"KI-Tutor Gem Hilfe"`, triggers `AiPromptModal` with mode `'socratic'`/`'personalized'` | `src/components/PracticeSessionView.tsx:863-885`: `handleOpenAiModal` wired with `Sparkles` icon | **VERIFIED MATCH** |
-| **Dashboard Integration** | Topic accordion & answer record buttons `"KI-Tutor Gem"`, triggers `AiPromptModal` | `src/pages/Dashboard.tsx:127-154, 260-282`: Implements topic and question level AI prompt launchers | **VERIFIED MATCH** |
-| **DiagnosticReportPrint Integration** | Action bar, weakness card, consultation notes triggers + `@media print` `no-print` CSS class isolation | `src/components/DiagnosticReportPrint.tsx:238-254, 467-488, 519-540`: Full integration with `.no-print` class applied | **VERIFIED MATCH** |
+### 1.4 Empirical Adversarial Testing Matrix
+The new test harness (`src/tests/challenger_m5_2_workbench_adversarial_e2e.test.tsx`) empirically challenged the following vector domains:
+1. **Storage & Quota Resilience:** Simulated `QuotaExceededError` on `localStorage.setItem` during note creation; verified graceful failure without crashing or unhandled rejections (`getDevNotes`, `saveDevNote`).
+2. **Prototype Pollution & Malicious JSON Import:** Injected `__proto__`, `constructor`, non-object elements, corrupt strings, and primitive types into `importDevDataJson`; verified that global objects are not polluted, corrupt entries are sanitized, and import returns `{ success: true, notesCount: N }` or informative `{ success: false, error: ... }`.
+3. **Antigravity Prompt Generator Stress:** Tested `generateAntigravityPrompt`, `generateFeatureFailurePrompt`, and `generateBatchMarkdownReport` with missing metadata, empty failure criteria, multi-line descriptions, and rich contexts. Verified all outputs contain valid markdown headers, instructions, and regression verification commands.
+4. **Timer Event Bus Concurrency:** Dispatched 50 rapid alternating `dev:timer-fast-forward` (+60s) and `dev:timer-expire` CustomEvents in sub-millisecond intervals; verified event listeners process without queue corruption or unhandled errors.
+5. **Top-Level DevWorkbench Tab Navigation & Quick Actions:** Verified rendering and seamless switching between all 5 tabs (`Feature Matrix`, `Issue Hub`, `Question Sandbox`, `Session Simulator`, `UX Sandbox`), floating note creation from header, and student switcher modal activation.
+6. **Feature Matrix Search & Injection Stress:** Fuzzed search input with complex regex control characters (`[a-z]+`, `(`, `***`, `\d{5}`, `???`, `.*`, `(?=.*)`); verified no regex crashes and accurate real-time card filtering. Verified 1-click test launching with state presets into `TestSessionContext` and `localStorage`.
+7. **Question Catalog Sandbox & Evaluation Engine:** Tested math pool regeneration across levels 1–7, topic filtering, interactive sandbox answering, live question text tweaking isolation (tweaking does not mutate global static data), and decimal/comma tolerance.
+8. **Session Simulator & History Injection:** Tested 1-click preset injectors (100% Perfect, Struggling Student, Multi-Module Diagnostic, A/B Comparison), custom session builder with range sliders, single session deletion, and instant Dashboard / Printable Report data synchronization.
+9. **UX Sandbox & Accessibility Matrix Full Sync:** Verified launching minigames (`AppleCatcher`, `BubblePopper`, `MeditativeIntermission`), previewing modals (`DidYouKnowModal`, `AvatarCustomizerModal`, `StudentSwitcherModal`, `MergePreviewDialog`, `AiPromptModal`, `TimeUpBanner`, `LevelProposal`), and real-time class toggling & complete cleanup of all 4 accessibility matrix classes on `document.documentElement` (`font-dyslexic`, `theme-high-contrast`, `reduced-sensory`, `text-scale-large`).
 
 ---
 
 ## 2. Logic Chain
 
-1. **Empirical Code Execution**: All claim verifications were grounded in real-time execution (`npm run test`, `npm run lint`, `npm run build`). No assertions were accepted on faith or log inspects alone.
-2. **Comprehensive Interface Mapping**: Every exported type, interface name, function signature, default fallback, and configuration parameter documented in `AI_PROMPT_GUIDELINES.md` and `PROJECT.md` was inspected line-by-line against actual implementation files (`aiPromptGenerator.ts`, `AiPromptModal.tsx`, `student.ts`, `studentRoster.ts`, `PracticeSessionView.tsx`, `Dashboard.tsx`, `DiagnosticReportPrint.tsx`).
-3. **Zero Divergence Detected**: The implementation perfectly satisfies all architectural guidelines, API contracts, sidecar launcher specs (`480x750`), and printable isolation rules (`no-print` class).
+1. **Requirement Mandate:** Milestone M5 requires 100% E2E test pass across all app modules, adversarial hardening, zero regressions, 0 lint errors, and successful production build bundling.
+2. **Implementation Verification:**
+   - The developer workbench (`src/views/DevWorkbench.tsx`), global floating widget (`src/components/dev/DevWidget.tsx`), modal logger (`src/components/dev/DevNoteModal.tsx`), and five tabs in `src/components/dev/tabs/` were inspected and subjected to empirical unit, integration, and stress tests.
+   - The test suite grew from 81 test files (999 tests) to 82 test files (1013 tests) with the addition of `src/tests/challenger_m5_2_workbench_adversarial_e2e.test.tsx`.
+3. **Adversarial Hardening Results:**
+   - All 14 adversarial tests passed without failure.
+   - The storage layer gracefully catches JSON parse errors, storage quota exceptions, and rejects prototype pollution attempts.
+   - All tabs in the workbench function seamlessly without runtime errors, memory leaks, or unhandled events.
+4. **Final Gate Compliance:**
+   - `vitest` pass rate is 100% (1013/1013 passing).
+   - `oxlint` reports 0 errors.
+   - `vite build` bundles cleanly into `dist/` with 0 type errors or broken imports.
 
 ---
 
 ## 3. Caveats
 
-- **Browser Clipboard & Popup Permissions**: The Gemini sidecar popup window (`480x750`) relies on standard browser APIs (`window.open` and `navigator.clipboard.writeText`). Standard browser popup blockers may prompt the user on the first launch to allow popups for `localhost`. This is expected browser security behavior and is clearly documented in `AI_PROMPT_GUIDELINES.md`.
+- **MediaDevices Screen Capture:** Live browser screen capture via `navigator.mediaDevices.getDisplayMedia` requires browser user permission prompts. In test environments (Node.js/JSDOM), screen capture and clipboard paste interactions are mocked via standard Web API mocks and fallbacks.
+- **Large Bundle Warning:** The production build output contains a single JS chunk of 992 kB, which triggers Vite's standard 500 kB chunk size warning. This is expected in single-page apps without route-based dynamic code-splitting and does not affect functionality.
 
 ---
 
 ## 4. Conclusion
 
-**Verdict: APPROVE**
+The entire Developer Mode & Developer Workbench suite (`/dev`), global floating DevWidget, DOM element inspector, visual note feedback logger, Antigravity AI prompt engine, and all five engineering sandbox tabs are **fully verified, empirically hardened, and production-ready**.
 
-Milestone M5 (Architectural Documentation & E2E Verification) is fully verified, robust, and clean:
-- **Test Suite**: 42 test files, 350 tests passed (100% pass rate).
-- **Linter**: 0 errors across 98 source files.
-- **Build**: 0 compilation errors; clean production bundle emitted.
-- **Documentation Alignment**: `AI_PROMPT_GUIDELINES.md` and root `PROJECT.md` match 100% of codebase signatures, exports, types, sidecar dimensions, URLs, and component props.
+- **Quality Gate 1 (Automated Tests):** 82/82 test files passed, 1013/1013 tests passed (100% green).
+- **Quality Gate 2 (Linter):** 0 errors.
+- **Quality Gate 3 (Build):** Bundles cleanly with 0 type errors.
 
 ---
 
 ## 5. Verification Method
 
-To independently re-verify Milestone M5:
-1. Run `npm run test` from project root `c:\Users\beeck\git\repos\NachhilfeTest`. Confirm 42 test suites pass (350 tests).
-2. Run `npm run lint` from project root. Confirm 0 errors reported.
-3. Run `npm run build` from project root. Confirm Vite production build completes cleanly.
-4. Inspect `src/utils/aiPromptGenerator.ts` and `src/components/AiPromptModal.tsx` against `AI_PROMPT_GUIDELINES.md` to confirm parameter, mode, URL, and window dimension contracts.
+To independently verify all claims in this report, run the following commands from the project root directory:
+
+```bash
+# 1. Run full test suite (100% passing across 82 test files and 1013 tests)
+npm run test
+
+# 2. Run targeted M5-2 adversarial test suite
+npx vitest run src/tests/challenger_m5_2_workbench_adversarial_e2e.test.tsx
+
+# 3. Run linter (must pass with 0 errors)
+npm run lint
+
+# 4. Run production build (must bundle without type or module errors)
+npm run build
+```
+
+**Invalidation Conditions:**
+- Any failing test in `npm run test` or `src/tests/challenger_m5_2_workbench_adversarial_e2e.test.tsx`.
+- Any error during `npm run lint` or `npm run build`.

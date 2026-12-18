@@ -1,21 +1,11 @@
-## 2026-08-09T18:59:19Z
-You are reviewer_m4_2 reviewing Milestone M4 (View Integrations).
-Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m4_2.
-Project root: c:\Users\beeck\git\repos\NachhilfeTest.
+## 2026-08-23T20:41:57Z
+You are Reviewer 2 for Milestone M4 (Routing, Layout, Timer Bridge & AGENTS.md).
+Your working directory is .agents/reviewer_m4_2.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md, /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md, and the worker handoff at /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/worker_m4/handoff.md.
 
-Please read:
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\ORIGINAL_REQUEST.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\PROJECT.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m4\handoff.md
-
-Examine all M4 changes in:
-- `src/components/PracticeSessionView.tsx`
-- `src/pages/Dashboard.tsx`
-- `src/components/DiagnosticReportPrint.tsx`
-- `src/tests/m4_view_integrations.test.ts`
-
-Verify:
-1. Code correctness, reactivity, component state management, styling, and accessibility.
-2. Context accuracy (studentProfile, performanceData, questionContext) passed to `AiPromptModal`.
-3. Executable verification: run `npm run test` and `npm run lint`.
-4. Document findings and state your explicit verdict (`APPROVE` or `REQUEST_CHANGES`) in `c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m4_2\handoff.md`.
+Task:
+1. Objectively and adversarially review Milestone M4 deliverables and test suites.
+2. Check routing safety on `/dev`, nav header link highlighting, global DevWidget mounting without DOM pollution or layout breaking, timer event bridge listener cleanup, and AGENTS.md guidelines.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Provide your explicit verdict (APPROVE or REQUEST_CHANGES) with supporting evidence.
+5. Write your report to .agents/reviewer_m4_2/handoff.md and report back.

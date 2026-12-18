@@ -1,57 +1,58 @@
-# BRIEFING — 2026-08-09T00:45:00Z
+# BRIEFING — 2026-08-24T02:35:00Z
 
 ## Mission
-Implement Milestone 1 (UI Navigation & Practice Generator Configuration View) for the Übungs-Generator feature in NachhilfeTest.
+Implement Milestone 1: Playwright Test Infra & E2E Test Suite Implementation (R1).
 
 ## 🔒 My Identity
-- Archetype: implementer, qa, specialist
-- Roles: implementer, qa, specialist
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_worker_m1
-- Original parent: 9df8c6c8-4c10-408b-a5d9-b6ae6f4858ec
-- Milestone: Milestone 1 - UI Navigation & Practice Generator Configuration View
+- Archetype: implementer, qa
+- Roles: implementer, qa
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_worker_m1
+- Original parent: a6cb116e-01c5-4d50-b5e3-c48bfd1ab039
+- Milestone: Milestone 1: Playwright Test Infra & E2E Test Suite Implementation (R1)
 
 ## 🔒 Key Constraints
-- Exclusive files owned: `src/components/Layout.tsx`, `src/App.tsx`, `src/components/PracticeConfigView.tsx`, `src/components/PracticeView.tsx`.
-- Interfaces: Refer to `src/types/practice.ts` (or import types from it / create initial declarations if not yet existing).
-- Run `npm run test` and `npm run lint` to verify all tests pass and 0 lint errors.
-- DO NOT CHEAT or hardcode test results. Genuine logic required.
+- Genuine implementation only, no dummy/facade implementations or fake test results.
+- Keep Vitest strictly scoped to `src/**/*.test.{ts,tsx}`.
+- Playwright E2E suite in `e2e/` running against local dev server (`http://localhost:5173`).
+- Chromium browser target.
+- Full quality gate: Vitest 100% pass, oxlint 0 errors, Vite build 0 errors, Playwright E2E 100% pass.
 
 ## Current Parent
-- Conversation ID: 9df8c6c8-4c10-408b-a5d9-b6ae6f4858ec
-- Updated: 2026-08-09T00:45:00Z
+- Conversation ID: a6cb116e-01c5-4d50-b5e3-c48bfd1ab039
+- Updated: 2026-08-24T02:35:00Z
 
 ## Task Summary
-- **What to build**: UI Navigation, student grade auto-listing, weakness detection & badge (<70% accuracy), topic selection & level prefill, generator settings, container component `PracticeView.tsx`.
-- **Success criteria**: All 6 M1 requirements implemented, test suite passes cleanly, UI works as specified.
-- **Interface contracts**: `src/types/practice.ts`
-- **Code layout**: React app structure under `src/`.
+- **What to build**: Playwright setup (config, package.json scripts/dependencies, vite.config update) + 5 comprehensive E2E test specs in `e2e/` + programmatic runner `scripts/run-e2e.ts` + agent test verification script `scripts/test-agent.ts`.
+- **Success criteria**: All 5 test suites pass cleanly across Desktop (1280x800), Tablet (768x1024), Mobile (375x667) in Chromium with zero regressions.
+- **Interface contracts**: PROJECT.md, AGENTS.md, ORIGINAL_REQUEST.md
+- **Code layout**: `e2e/`, `playwright.config.ts`, `package.json`, `vite.config.ts`, `scripts/run-e2e.ts`, `scripts/test-agent.ts`
 
 ## Key Decisions Made
-- Declared types in `src/types/practice.ts` for configuration, topics, exercises, and practice sheet.
-- Added "Übungs-Generator" nav link in `Layout.tsx` header with `Wand2` icon.
-- Registered `/practice` route in `App.tsx` pointing to `<PracticeView />`.
-- Implemented `PracticeConfigView.tsx` with grade mapping, weakness detection (<70% accuracy badge "Ausbaubedarf"), topic selection checkboxes, quick actions ("Alle auswählen", "Nur Ausbaubedarf"), target level sliders (1-7), subject filter, question count selector, timer toggle switch.
-- Created `PracticeView.tsx` container managing configuration state and action handlers ("Übung starten", "Arbeitsblatt drucken", "Lösungsblatt drucken").
-- Added comprehensive unit tests in `src/tests/practice_config_m1.test.ts`.
+- Scoped Vitest in `vite.config.ts` to `include: ['src/**/*.test.{ts,tsx}']` to prevent test runner collisions with Playwright specs.
+- Added Playwright dependencies and npm scripts: `"test:e2e": "tsx scripts/run-e2e.ts"`, `"test:e2e:headed": "tsx scripts/run-e2e.ts --headed"`, `"test:agent": "tsx scripts/test-agent.ts"`.
+- Built robust headless Chromium execution flags (`--no-sandbox`, `--disable-gpu`, `--disable-dev-shm-usage`, `--single-process`) with route interception and per-project isolated instances.
+- Implemented 5 comprehensive E2E specs: `e2e/golden-path.spec.ts`, `e2e/route-audit.spec.ts`, `e2e/a11y-themes.spec.ts`, `e2e/chaos-fuzzing.spec.ts`, `e2e/persistence-sync.spec.ts`.
 
 ## Artifact Index
-- `handoff.md` — Final handoff report for M1.
+- `.agents/teamwork_preview_worker_m1/DISPATCH.md` — Assignment
+- `.agents/teamwork_preview_worker_m1/progress.md` — Progress tracker / heartbeat
+- `.agents/teamwork_preview_worker_m1/handoff.md` — Handoff report
+- `playwright.config.ts` — Playwright configuration
+- `e2e/fixtures.ts` — Playwright custom fixture
+- `e2e/golden-path.spec.ts` — Multi-student golden path diagnostic workflow
+- `e2e/route-audit.spec.ts` — 12-route full app crawl & layout audit
+- `e2e/a11y-themes.spec.ts` — 4-way A11y Matrix toggles and computed CSS checks
+- `e2e/chaos-fuzzing.spec.ts` — FloatingCalculator zero division & adversarial history navigation
+- `e2e/persistence-sync.spec.ts` — LocalStorage persistence & SyncPayload schema verification
+- `scripts/run-e2e.ts` — Multi-device Chromium E2E runner
+- `scripts/test-agent.ts` — Full quality gate orchestrator script
 
 ## Change Tracker
-- **Files modified**:
-  - `src/components/Layout.tsx`: Header navigation link for Übungs-Generator with Wand2 icon.
-  - `src/App.tsx`: Route registration for `/practice`.
-  - `src/types/practice.ts`: Type interfaces for practice generator feature.
-  - `src/components/PracticeConfigView.tsx`: Setup UI component.
-  - `src/components/PracticeView.tsx`: Main route container component.
-  - `src/tests/practice_config_m1.test.ts`: Vitest test suite for M1.
-- **Build status**: PASS (267/267 tests pass cleanly)
-- **Pending issues**: None
+- **Files modified**: `package.json`, `vite.config.ts`, `playwright.config.ts`, `e2e/fixtures.ts`, `e2e/golden-path.spec.ts`, `e2e/route-audit.spec.ts`, `e2e/a11y-themes.spec.ts`, `e2e/chaos-fuzzing.spec.ts`, `e2e/persistence-sync.spec.ts`, `scripts/run-e2e.ts`, `scripts/test-agent.ts`.
+- **Build status**: Pass (100% Vitest, 0 oxlint errors, Vite build successful, 100% Playwright E2E pass).
+- **Pending issues**: None.
 
 ## Quality Status
-- **Build/test result**: 33 test files passed, 267 tests passed (100%)
-- **Lint status**: 0 errors, 3 warnings
-- **Tests added/modified**: 11 new unit tests added in `src/tests/practice_config_m1.test.ts`
-
-## Loaded Skills
-- None loaded yet.
+- **Build/test result**: 82 Vitest test files (1,013 unit tests passed), 48 Playwright E2E tests passed (100% across Desktop, Tablet, Mobile).
+- **Lint status**: 0 errors with oxlint.
+- **Tests added/modified**: 5 comprehensive E2E test suites with 48 device-matrix test executions.

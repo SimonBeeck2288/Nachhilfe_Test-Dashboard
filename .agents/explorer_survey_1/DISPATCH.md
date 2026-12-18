@@ -1,16 +1,13 @@
-## 2026-08-16T19:15:34Z
-You are explorer_survey_1, an exploration agent.
-Your working directory is: c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1
+## 2026-08-23T20:02:16Z
+<USER_REQUEST>
+You are Explorer 1 for the Nachhilfe Test Dashboard Developer Workbench project.
+Your working directory is .agents/explorer_survey_1.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md.
 
-Mission:
-Read ORIGINAL_REQUEST.md at: c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md
-Investigate the existing codebase architecture related to:
-1. Student roster storage & management (e.g., src/types/student.ts, src/utils/studentRoster.ts, localStorage keys, data schemas, default profiles).
-2. Session history storage & management (e.g., src/types/history.ts, src/utils/sessionHistory.ts, structure of session records, filtering, aggregations).
-3. Existing schema versioning, validation, migrations, or serialization/deserialization logic.
-4. How data is read, written, and reactive across the app (React state, context, custom hooks, or event listeners).
-
-Requirements for your output:
-- Write your findings to c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\analysis.md
-- Write a self-contained handoff report at c:\Users\beeck\git\repos\NachhilfeTest\.agents\explorer_survey_1\handoff.md
-- When finished, send a message to the orchestrator with a summary and the file paths.
+Task:
+1. Investigate the project structure, routing mechanism (how views/routes are rendered in App.tsx or similar router), navigation header (`Navbar.tsx` or `Header.tsx`), and where the new `/dev` route and link should be added.
+2. Investigate how active sessions, test sessions, timer states, and student profile/settings are structured and stored in `src/types/`, `src/services/`, or `localStorage`.
+3. Investigate the timer implementation in test/practice sessions (how time is tracked, and how timer fast-forward/expiration quick actions can hook into it or control it).
+4. Investigate how floating components, global shortcuts (e.g. keydown event listeners), element inspection (DOM hover/crosshair), and screen capture/DOM snapshot can be integrated cleanly without interfering with existing pages.
+5. Write your detailed survey report to .agents/explorer_survey_1/handoff.md and report back.
+</USER_REQUEST>

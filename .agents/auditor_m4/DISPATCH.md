@@ -1,24 +1,18 @@
-## 2026-08-09T18:59:19Z
-You are auditor_m4 performing a forensic integrity audit on Milestone M4 (View Integrations).
-Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\auditor_m4.
-Project root: c:\Users\beeck\git\repos\NachhilfeTest.
+## 2026-08-23T20:41:57Z
+You are the Forensic Integrity Auditor for Milestone M4 (Routing, Layout, Timer Bridge & AGENTS.md).
+Your working directory is .agents/auditor_m4.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-Please read:
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\ORIGINAL_REQUEST.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\PROJECT.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m4\handoff.md
-
-Inspect:
-- `src/components/PracticeSessionView.tsx`
-- `src/pages/Dashboard.tsx`
-- `src/components/DiagnosticReportPrint.tsx`
-- `src/tests/m4_view_integrations.test.ts`
-
-Check for:
-- Dummy/facade implementations
-- Hardcoded test return values or fake assertions
-- Bypassed user context or fake UI triggers
-- Any cheating or integrity violations
-
-Execute `npm run test` and `npm run lint`.
-Document full evidence and report your explicit verdict (`CLEAN` or `INTEGRITY VIOLATION`) in `c:\Users\beeck\git\repos\NachhilfeTest\.agents\auditor_m4\handoff.md`.
+Task:
+1. Perform forensic integrity verification of all code written for Milestone M4:
+   - `src/App.tsx`
+   - `src/components/Layout.tsx`
+   - `src/hooks/useQuestionTimer.ts`
+   - `AGENTS.md`
+   - `src/tests/devM4Integration.test.tsx`
+2. Audit checks:
+   - Check for hardcoded test results, facade implementations, mock short-circuiting, dummy return values, or evasion tactics.
+   - Verify genuine implementation of routing, Layout header, timer bridge, and AGENTS.md documentation.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Render your verdict (CLEAN or INTEGRITY VIOLATION) with full evidence.
+5. Write your report to .agents/auditor_m4/handoff.md and report back.

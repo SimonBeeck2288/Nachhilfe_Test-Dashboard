@@ -1,19 +1,11 @@
-## 2026-08-09T19:02:04Z
-<USER_REQUEST>
-You are reviewer_m5_2 reviewing Milestone M5 (Architectural Documentation & E2E Verification).
-Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m5_2.
-Project root: c:\Users\beeck\git\repos\NachhilfeTest.
+## 2026-08-23T20:52:27Z
+You are Reviewer 2 for Milestone M5 (Final Milestone: E2E Test Suite, TEST_READY.md & Adversarial Hardening).
+Your working directory is .agents/reviewer_m5_2.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md, /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md, /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/TEST_INFRA.md, /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/TEST_READY.md, and the worker handoff at /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/worker_m5/handoff.md.
 
-Please read:
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\ORIGINAL_REQUEST.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\PROJECT.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m5\handoff.md
-- c:\Users\beeck\git\repos\NachhilfeTest\AI_PROMPT_GUIDELINES.md
-- c:\Users\beeck\git\repos\NachhilfeTest\PROJECT.md
-
-Examine:
-1. `AI_PROMPT_GUIDELINES.md` completeness, clarity, accuracy of prompt modes (`socratic`, `personalized`, `practice_tasks`), context injections (personality, empirical performance, question context), developer integration guide, user/tutor guide.
-2. Root `PROJECT.md` accuracy, feature inventory completeness (R1-R6 + AI Integration), code layout map, build/test instructions.
-3. Executable verification: run `npm run test` and `npm run lint`.
-4. Document findings and state your explicit verdict (`APPROVE` or `REQUEST_CHANGES`) in `c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m5_2\handoff.md`.
-</USER_REQUEST>
+Task:
+1. Objectively and adversarially review the complete test matrix, real-world developer workload scenarios, and test readiness report.
+2. Verify all requirements from `ORIGINAL_REQUEST.md` (R1 to R5) and acceptance criteria are satisfied.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Provide your explicit verdict (APPROVE or REQUEST_CHANGES) with supporting evidence.
+5. Write your report to .agents/reviewer_m5_2/handoff.md and report back.

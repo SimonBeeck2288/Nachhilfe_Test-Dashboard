@@ -1,14 +1,13 @@
-## 2026-08-09T18:59:19Z
-You are challenger_m4_2 empirically testing Milestone M4 (View Integrations).
-Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m4_2.
-Project root: c:\Users\beeck\git\repos\NachhilfeTest.
+## 2026-08-23T20:41:57Z
+You are Challenger 2 for Milestone M4 (Routing, Layout, Timer Bridge & AGENTS.md).
+Your working directory is .agents/challenger_m4_2.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-Please read:
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\ORIGINAL_REQUEST.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\PROJECT.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m4\handoff.md
-
-Empirically challenge M4 implementation:
-1. Run `npm run test` and `npm run lint`.
-2. Verify edge cases: missing performance data, unselected topics, standalone PracticeSessionView rendering, print mode hidden buttons (`no-print`), prompt mode toggling.
-3. Document findings and state your explicit verdict (`APPROVE` or `REQUEST_CHANGES`) in `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m4_2\handoff.md`.
+Task:
+1. Adversarially verify Layout navigation, global keyboard shortcut across routes, and AGENTS.md guidelines.
+2. Write empirical tests verifying:
+   - Layout header link to `/dev` active class changes when route changes.
+   - `DevWidget` floating pill renders on child routes and shortcuts fire reliably.
+   - `AGENTS.md` guidelines match all mandated rules.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Report your empirical findings to .agents/challenger_m4_2/handoff.md and report back.

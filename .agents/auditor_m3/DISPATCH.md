@@ -1,14 +1,21 @@
-## 2026-08-09T20:55:27Z
-You are Forensic Auditor for Milestone M3.
-Your working directory is `c:\Users\beeck\git\repos\NachhilfeTest\.agents\auditor_m3`.
-Please write your audit report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\auditor_m3\handoff.md`.
+## 2026-08-23T20:32:35Z
 
-First, read `c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md` (R3) and Worker M3's handoff report at `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m3\handoff.md`.
+You are the Forensic Integrity Auditor for Milestone M3 (Dedicated Dev Workbench /dev Multi-Tab Suite).
+Your working directory is .agents/auditor_m3.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-Audit the code in `src/components/AiPromptModal.tsx` and `src/tests/ai_prompt_modal.test.ts`.
-Check for:
-1. Run `npm run test` empirically and verify 100% of test files pass with 0 errors.
-2. Verify `AiPromptModal.tsx` contains genuine component implementation without hardcoded test mocks or fake sidecar handlers.
-3. Verify `window.open` features string contains `width=480,height=750`.
-
-State your explicit audit verdict (`CLEAN` or `INTEGRITY VIOLATION`) in `handoff.md` and send a summary message back to the orchestrator.
+Task:
+1. Perform forensic integrity verification of all code written for Milestone M3:
+   - `src/views/DevWorkbench.tsx`
+   - `src/components/dev/tabs/FeatureMatrixTab.tsx`
+   - `src/components/dev/tabs/IssueHubTab.tsx`
+   - `src/components/dev/tabs/QuestionCatalogTab.tsx`
+   - `src/components/dev/tabs/SessionSimulatorTab.tsx`
+   - `src/components/dev/tabs/UxSandboxTab.tsx`
+   - `src/tests/DevWorkbench.test.tsx`
+2. Audit checks:
+   - Check for hardcoded test results, facade implementations, mock short-circuiting, dummy return values, or evasion tactics.
+   - Verify genuine implementation of all 5 tabs and their interactive components.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Render your verdict (CLEAN or INTEGRITY VIOLATION) with full evidence.
+5. Write your report to .agents/auditor_m3/handoff.md and report back.

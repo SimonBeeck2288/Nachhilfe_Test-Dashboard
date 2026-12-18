@@ -5,7 +5,7 @@ import { UserCheck } from 'lucide-react';
 
 const ModuleWarmup: React.FC = () => {
   const navigate = useNavigate();
-  const { state, currentStudent, setWarmupData, saveCurrentStudentProfile } = useTestSession();
+  const { state, currentStudent, setWarmupData, saveCurrentStudentProfile, setActiveTestProgress } = useTestSession();
 
   const [motivation, setMotivation] = useState<number>(state.motivation || 3);
   const [favoriteSubject, setFavoriteSubject] = useState<string>(
@@ -17,15 +17,17 @@ const ModuleWarmup: React.FC = () => {
   const [updateProfileNotes, setUpdateProfileNotes] = useState<boolean>(false);
 
   useEffect(() => {
+    setActiveTestProgress('warmup', '/warmup', 0);
+  }, [setActiveTestProgress]);
+
+  useEffect(() => {
     if (currentStudent) {
       setFavoriteSubject((prev) => prev || currentStudent.favoriteSubject || '');
       setHardestSubject((prev) => prev || currentStudent.problemSubject || '');
     }
   }, [currentStudent]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const handleProceed = () => {
     // Store in active session context
     setWarmupData({
       motivation,
@@ -41,8 +43,34 @@ const ModuleWarmup: React.FC = () => {
       });
     }
 
+    setActiveTestProgress('cognition', '/cognition', 0);
     navigate('/cognition');
   };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleProceed();
+  };
+
+  // Keyboard shortcut support (Enter key)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        const target = e.target as HTMLElement | null;
+        if (target && target.tagName === 'TEXTAREA') return;
+        e.preventDefault();
+        handleProceed();
+      }
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('keydown', handleKeyDown);
+        }
+      };
+    }
+  });
 
   return (
     <div className="card fade-in" style={{ maxWidth: '800px', margin: '0 auto' }}>
@@ -148,8 +176,16 @@ const ModuleWarmup: React.FC = () => {
         )}
 
         <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn-primary">
-            Weiter zum Kognitionstest
+          <button
+            type="submit"
+            onClick={handleProceed}
+            className="btn btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}
+          >
+            <span>Weiter zum Kognitionstest</span>
+            <kbd style={{ fontSize: '0.75rem', opacity: 0.85, padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)' }}>
+              ↵
+            </kbd>
           </button>
         </div>
       </form>

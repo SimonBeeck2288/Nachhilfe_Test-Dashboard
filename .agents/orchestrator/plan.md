@@ -1,12 +1,26 @@
-# Master Plan — AI Tutoring Integration (Zero Running Cost)
+# Orchestrator Plan
 
-## Objective
-Implement and verify a zero-running-cost AI Tutoring Integration for NachhilfeTest according to user requirements R1-R5.
+## Mission
+Build a real-browser test agent and Playwright E2E testing suite for the diagnostic tutoring web application, supporting multi-student golden path workflows, full-app route audits, a11y/visual regression verification, chaos/adversarial input fuzzing, and interactive Developer Workbench (/dev) integration.
 
-## Milestones & Strategy
-1. **Survey Phase**: Dispatch 3 parallel `teamwork_preview_explorer` agents to survey existing files (`student.ts`, `studentRoster.ts`, `StudentSwitcherModal.tsx`, `PracticeSessionView.tsx`, `Dashboard.tsx`, `DiagnosticReportPrint.tsx`, `PROJECT.md`, test suite structure).
-2. **M1: Student Profile Expansion**: Extend `StudentProfile` with `hobbies`, `learningPreferences`, `customNotes`, update `studentRoster.ts` storage, update UI in `StudentSwitcherModal.tsx`.
-3. **M2: Modular Zero-Cost AI Prompt Engine**: Create `aiPromptGenerator.ts` supporting 3 prompt modes, injecting personality, empirical performance, and question context. Create unit tests in `src/tests/ai_prompt_generator.test.ts`.
-4. **M3: Gemini Gem Modal & Sidecar Launcher**: Build `AiPromptModal.tsx` with tabbed mode selector, live preview, Sidecar launcher (window.open 480x750 + clipboard copy to Gemini Gem), secondary ChatGPT/HuggingChat links, toast feedback.
-5. **M4: View Integrations**: Integrate "KI-Tutor Gem Hilfe" buttons in `PracticeSessionView.tsx`, `Dashboard.tsx`, `DiagnosticReportPrint.tsx`.
-6. **M5: Documentation & E2E Verification**: Document in `AI_PROMPT_GUIDELINES.md`, update `PROJECT.md`, run 100% Vitest test suite (`npm run test`) and `npm run lint`. Run Reviewers, Challengers, and Forensic Auditor.
+## Approach & Pattern
+Project Orchestration with dual-track architecture:
+- Implementation Track: Build E2E test suites, autonomous test agent script, and DevWorkbench UI integration.
+- Verification & Quality Gate Track: Ensure 100% Vitest, oxlint, build, Playwright E2E, and agent tests pass with rigorous Reviewer, Challenger, and Forensic Auditor verification.
+
+## Steps
+1. **Phase 0: Survey**
+   - Spawn 3 Explorers:
+     - Explorer 1: App Architecture, Routing, State Management, Storage, and Diagnostic Flow.
+     - Explorer 2: Existing Test Suite, Scripts, Dependencies, Playwright/E2E capabilities, and Vite config.
+     - Explorer 3: Dev Workbench (`/dev`), Issue Hub, Feature Test Cases, and A11y/Theming matrix.
+2. **Phase 1: Scope Synthesis & Decomposition**
+   - Merge survey reports into `PROJECT.md` with Feature Inventory, Milestones, and Interface Contracts.
+3. **Phase 2: Milestone Execution**
+   - M1: Playwright Test Suite Implementation (Golden path, full-app routes, a11y themes, chaos fuzzing, storage persistence).
+   - M2: Autonomous Browser Test Agent (`scripts/test-agent.ts`, state machine driver, goal execution, CLI & npm script `test:agent`).
+   - M3: Developer Workbench (`/dev`) "🤖 Test Agent" Tab & Issue Hub Integration.
+   - M4: Feature Test Registration (`devFeatureTestCases.ts`) and Quality Gate Verification.
+4. **Phase 3: Final Verification & Forensic Audit**
+   - Execute all verification suites via Workers.
+   - Independent Reviewer, Challenger, and Forensic Auditor sign-off.

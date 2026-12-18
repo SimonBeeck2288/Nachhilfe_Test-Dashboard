@@ -251,3 +251,26 @@ p {
 
 
 
+
+/* Accessibility Matrix Styles */
+.font-dyslexic {
+  font-family: 'OpenDyslexic', 'Comic Sans MS', 'Trebuchet MS', sans-serif !important;
+  letter-spacing: 0.05em !important;
+  word-spacing: 0.1em !important;
+  line-height: 1.75 !important;
+}
+
+.theme-high-contrast {
+  --bg-color: #000000;
+  --surface: #121212;
+  --text-main: #FFFFFF;
+  --text-muted: #E2E8F0;
+  --border: #FFFFFF;
+  --primary: #FFFF00;
+  --primary-hover: #EAB308;
+  filter: contrast(125%);
+}
+
+.text-scale-large {
+  font-size: 115% !important;
+}

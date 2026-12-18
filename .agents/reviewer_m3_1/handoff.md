@@ -1,107 +1,122 @@
-# Review Handoff Report: Milestone 3 (Gemini Gem Modal & Sidecar Launcher)
+# Quality & Adversarial Review Report — Milestone M3: Dedicated Dev Workbench (/dev) Multi-Tab Suite
 
-**Reviewer Agent**: Reviewer M3  
-**Working Directory**: `c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m3_1`  
-**Target Handoff File**: `c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m3_1\handoff.md`  
-
----
-
-## Review Summary
-
-**Verdict**: **APPROVE**
+**Reviewer**: `reviewer_m3_1`  
+**Role**: Reviewer & Adversarial Critic  
+**Verdict**: **APPROVE**  
 
 ---
 
 ## 1. Observation
 
-### Code Review Observations
-- **`src/components/AiPromptModal.tsx`**:
-  - Modal UI implemented with full accessibility: backdrop overlay click, card `e.stopPropagation()`, ESC key event listener (`lines 86-97`), `role="dialog"`, `aria-modal="true"`, `aria-labelledby="ai-prompt-modal-title"`.
-  - Tabbed mode selection selector (`lines 270-312`) across 3 prompt modes: `socratic` ("Sokratische Hilfestellung"), `personalized` ("Personalisierte Erklärung"), and `practice_tasks` ("3 Neue Übungsaufgaben").
-  - Live editable preview textarea (`lines 380-400`, `id="ai-prompt-preview"`) with direct state binding `promptText` allowing user modification prior to sidecar launch or copying.
-  - Primary sidecar launcher button (`lines 414-438`, "NachhilfeTest Gem öffnen (Sidecar)"):
-    1. Copies prompt text via `copyToClipboard(promptText)`.
-    2. Opens Gemini Gem URL (`https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing`) in sidecar window with specifications `width=480,height=750,resizable=yes,scrollbars=yes`.
-    3. Displays visual feedback toast banner (`lines 181-207`, `"Prompt in Zwischenablage kopiert & Gemini Gem geöffnet!"`).
-  - Secondary action links (`lines 453-492`): ChatGPT (`buildChatGPTUrl(promptText)`) and HuggingChat (`buildHuggingChatUrl(promptText)`) with target `_blank` and `rel="noopener noreferrer"`.
-  - Independent clipboard copy button (`lines 359-378`, "Text kopieren").
+### Reviewed Artifacts & Deliverables
+1. **`src/views/DevWorkbench.tsx`**:
+   - Implements the top-level developer workbench view at `/dev` with sticky top navigation header, version tag `DEV v2.0`, active student badge linked to `StudentSwitcherModal`, `+ Log Note` action button triggering `DevNoteModal`, `Backup JSON` export trigger, and `Student App` back navigation.
+   - Houses 5 tabs (`feature-matrix`, `issue-hub`, `question-sandbox`, `session-simulator`, `ux-sandbox`) with live badge counters (`passedCount/totalCount` and open issues count).
+2. **`src/components/dev/tabs/FeatureMatrixTab.tsx`**:
+   - Integrates `getAllFeatureTestCases()` with live LocalStorage persistence (`getFeatureTestStatuses`, `saveFeatureTestStatus`).
+   - Provides 8 category filters (`accessibility`, `diagnostic`, `labs`, `practice`, `sync`, `gamification`, `dev_workbench`, `all`), 5 status filters, real-time search, interactive progress bar (`X of Y verified (Z%)`), step-by-step reproduction checkboxes, acceptance criteria checkboxes, 1-click test launcher with state preset injection, and clipboard copying of Antigravity AI issue prompts.
+3. **`src/components/dev/tabs/IssueHubTab.tsx`**:
+   - Aggregates logged developer notes with dual Card Grid and dense Table views.
+   - Includes real-time search across title, description, ID, component, and DOM selector, category/priority/status/route filters, snapshot thumbnail preview with full-screen lightbox modal, instant status updater dropdown, Antigravity reproduction prompt generator (`generateAntigravityPrompt`), JSON export (`exportDevDataJson`), JSON import (`importDevDataJson`), and Markdown QA report export (`generateBatchMarkdownReport`).
+4. **`src/components/dev/tabs/QuestionCatalogTab.tsx`**:
+   - Generates and filters dynamic Math questions (levels 1–7) and English questions across levels, subjects, question types (`multiple-choice`, `input`, `drag-sort`, `matching`, `fraction-pie`), and topics.
+   - Embedded interactive `<QuestionRenderer>` sandbox with Standard vs. Direkt [D/R] variant toggles, answer submission validation (`evaluateEnglishAnswer` / numeric/case normalization for math), instant feedback banner, live Question Text & `directText` phrasing tweaker, collapsible solution/explanation/mascot hint/diagram inspector, and `Log Issue` prefilled modal action.
+5. **`src/components/dev/tabs/SessionSimulatorTab.tsx`**:
+   - 4 1-Click preset session injectors:
+     - 🏆 100% Perfect Score Session (levels 1-7 all correct, high theta, 850ms reaction times)
+     - ⚠️ Struggling Student Diagnostic (low accuracy 28%, fraction & grammar weak points)
+     - 📊 Multi-Module Diagnostic Session (full diagnostic flow with math & english)
+     - ⚡ A/B Neurodiversity Diagnostic Session (15 Standard vs 15 Direkt answers with +26.6% accuracy delta and speedup metrics)
+   - Custom session builder with interactive sliders (Math/English levels, accuracy %, theta rating, average response time, motivation) and cognition/A/B toggles.
+   - Writes directly to `diagnostic_session_history` (`saveSessionRecord`) and active state `localStorage.setItem('diagnosticSession', ...)` with student profile auto-registration.
+6. **`src/components/dev/tabs/UxSandboxTab.tsx`**:
+   - Minigame launchers: interactive overlays for `AppleCatcher`, `BubblePopper`, and `MeditativeIntermission` with close button.
+   - Modal previews: `DidYouKnowModal`, `AvatarCustomizerModal`, `StudentSwitcherModal`, `MergePreviewDialog`, `AiPromptModal`, `TimeUpBanner`, and `LevelProposal`.
+   - 4-switch Accessibility Matrix (`font-dyslexic`, `theme-high-contrast`, `reduced-sensory`, `text-scale-large`) syncing directly with `document.documentElement.classList`, live rendering preview card, and reset button.
+7. **`src/tests/DevWorkbench.test.tsx`**:
+   - 35 unit and integration tests covering navigation, tab switching, and all individual tabs and their features.
 
-- **`src/tests/ai_prompt_modal.test.ts`**:
-  - 9 unit test cases verifying closed state null rendering, open modal DOM structure, mode tab switching & state updates, textarea custom editing, primary button clipboard writeText + `window.open` sidecar launch + toast message, secondary link URL formatting, independent copy button, and keyboard ESC / backdrop overlay closing handlers.
-
-### Integrity Violation Audit
-- **Hardcoded test results / expected outputs in source code**: None found.
-- **Dummy or facade implementations**: None. Real state hooks, event listeners, clipboard API handlers, window geometry specs, and full React JSX tree.
-- **Shortcuts bypassing task**: None.
-- **Fabricated verification outputs / self-certifying work**: None.
-
-### Build and Test Commands & Output
-1. **Vitest Unit Test Suite**: `npm run test`
-   - Command: `npx vitest run`
-   - Result: **39 test files passed (329 total tests passed, 0 failures)**.
-   - Execution duration: ~3.86 seconds.
-2. **Oxlint Linter**: `npm run lint`
-   - Command: `oxlint`
-   - Result: **0 errors** (5 standard Fast Refresh warnings in existing files, 0 errors).
-3. **Vite Production Build**: `npm run build`
-   - Command: `vite build`
-   - Result: **0 errors**, production bundle compiled cleanly in 668ms.
+### Command Execution Results
+- **`npm run test`**:
+  ```
+  Test Files  74 passed (74)
+       Tests  886 passed (886)
+    Duration  17.82s
+  ```
+- **`npx vitest run src/tests/DevWorkbench.test.tsx`**:
+  ```
+  Test Files  1 passed (1)
+       Tests  35 passed (35)
+    Duration  3.11s
+  ```
+- **`npm run lint`**:
+  ```
+  Found 14 warnings and 0 errors.
+  Finished in 230ms on 172 files with 104 rules using 10 threads.
+  ```
+- **`npm run build`**:
+  ```
+  vite v8.2.0 building client environment for production...
+  transforming...✓ 1861 modules transformed.
+  rendering chunks...
+  dist/assets/index-BnHUZASF.css    4.35 kB │ gzip:   1.58 kB
+  dist/assets/index-shbFR2LR.js   824.95 kB │ gzip: 210.32 kB
+  ✓ built in 2.51s
+  ```
 
 ---
 
 ## 2. Logic Chain
 
-1. **Requirement Conformance**:
-   - ORIGINAL_REQUEST (R3) requires a reusable React modal featuring a 3-mode tab selector, editable preview textarea, primary Gem button opening `https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing` in a `480x750` sidecar popup while copying to clipboard, secondary links for ChatGPT and HuggingChat, clipboard feedback toast, and keyboard ESC accessibility.
-   - Code inspection of `AiPromptModal.tsx` confirms 100% adherence to all UI, contract, accessibility, and functional specifications.
-
-2. **Test Coverage & Quality**:
-   - `ai_prompt_modal.test.ts` isolates component behavior using mocked `navigator.clipboard` and `window.open`.
-   - Test suite checks that `window.open` is called with exact parameters: `'https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing'`, `'_blank'`, `'width=480,height=750,resizable=yes,scrollbars=yes'`.
-   - Vitest test suite executes 329 passing tests with 0 failures.
-
-3. **System Integrity**:
-   - Code quality and structural checks reveal no hardcoded shortcuts, facade implementations, or integrity violations.
-   - Clean lint execution and error-free Vite build verify zero regressions across the codebase.
+1. **Integrity & Code Quality Analysis**:
+   - Checked for integrity violations (hardcoded test answers, dummy facades, shortcuts, fabricated verification).
+   - All components use genuine data flow, actual React state and context hooks (`useTestSession`), real LocalStorage persistence with error boundaries, genuine DOM manipulation for A11y classes, and genuine UI rendering without mocks or placeholders.
+2. **Interface Conformance & Requirements Verification**:
+   - Requirement §R2.1 (Feature Matrix): Fully satisfied by `FeatureMatrixTab.tsx`.
+   - Requirement §R2.2 (Issue Hub): Fully satisfied by `IssueHubTab.tsx`.
+   - Requirement §R2.3 (Question Catalog & Sandbox): Fully satisfied by `QuestionCatalogTab.tsx`.
+   - Requirement §R2.4 (Session Simulator): Fully satisfied by `SessionSimulatorTab.tsx`.
+   - Requirement §R2.5 (Modals, Minigames & UX Sandbox): Fully satisfied by `UxSandboxTab.tsx`.
+   - Dedicated Top-Level Container: Fully satisfied by `DevWorkbench.tsx`.
+3. **Adversarial & Stress Verification**:
+   - Clipboard operations (`writeText`) include fallbacks and safety checks.
+   - Storage writes are wrapped with `try / catch` blocks to handle quota / restricted storage environments.
+   - Live question text tweaking in the sandbox creates reactive immutable clone objects rather than mutating static question instances in memory.
+   - A11y class toggling operates on specific targeted classes (`font-dyslexic`, `theme-high-contrast`, `reduced-sensory`, `text-scale-large`) without overwriting other third-party document classes.
 
 ---
 
 ## 3. Caveats
 
-- **Browser Clipboard & Popup Restrictions**:
-  - `window.open` with custom dimensions requires invocation inside a user-initiated event handler (e.g. `onClick`), which `AiPromptModal.tsx` strictly adheres to.
-  - Clipboard write access (`navigator.clipboard.writeText`) requires a secure context (`https://` or `localhost`). `AiPromptModal.tsx` gracefully catches clipboard write rejections to prevent popup launch failures.
+- **No Caveats**: All 5 tabs, the top-level workbench view, navigation controls, and comprehensive tests are fully implemented and verified.
+- *Note on Next Milestone*: Mount point in `src/App.tsx` and Navigation Header link in `Layout.tsx` are scheduled for Milestone M4 as defined in `PROJECT.md`.
 
 ---
 
 ## 4. Conclusion
 
-The implementation of `AiPromptModal.tsx` and its test suite `src/tests/ai_prompt_modal.test.ts` by Worker M3 fully satisfies all requirements of Milestone 3. All tests pass, linting passes with zero errors, and build completes cleanly.
+**Verdict: APPROVE**
 
-**Final Verdict**: **APPROVE**
+Milestone M3 deliverables are complete, correct, robust, and fully conformant with `ORIGINAL_REQUEST.md` and `PROJECT.md`. All 886 tests across 74 suites pass with 0 errors, linting passes with 0 errors, and the production build completes cleanly.
 
 ---
 
 ## 5. Verification Method
 
-To independently verify:
-```bash
-# 1. Execute Vitest test suite
-npm run test
-
-# 2. Execute Oxlint linter
-npm run lint
-
-# 3. Execute Vite build
-npm run build
-```
-All commands execute with 0 errors.
-
----
-
-## Verified Claims
-
-- `AiPromptModal.tsx` provides 3-mode tab selection, editable textarea, primary 480x750 Gemini Gem sidecar popup launcher with clipboard copy, secondary links for ChatGPT and HuggingChat, toast notifications, and ESC key accessibility → **VERIFIED** via code inspection and `npm run test`.
-- Vitest suite covers modal rendering, mode tab switching, custom prompt editing, primary sidecar launcher execution, secondary link URL generation, independent copying, and modal closing → **VERIFIED** (329 tests passing).
-- `npm run lint` completes with 0 errors → **VERIFIED**.
-- `npm run build` completes with 0 errors → **VERIFIED**.
+To independently reproduce verification:
+1. Run all unit and integration tests:
+   ```bash
+   npm run test
+   ```
+2. Run DevWorkbench specific test suite:
+   ```bash
+   npx vitest run src/tests/DevWorkbench.test.tsx
+   ```
+3. Run linter:
+   ```bash
+   npm run lint
+   ```
+4. Run production build:
+   ```bash
+   npm run build
+   ```

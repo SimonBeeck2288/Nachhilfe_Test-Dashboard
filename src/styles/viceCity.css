@@ -1,0 +1,202 @@
+/* Vice City: Pythagoras — Scoped Dark Neon-Miami Shell
+   Strictly scoped under .vice-city-shell so the rest of the app stays untouched. */
+
+.vice-city-shell {
+  position: relative;
+  min-height: 100vh;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -2rem;
+  margin-bottom: -2rem;
+  padding: 1.25rem 1.25rem 4rem;
+  background-color: #080914;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(255, 46, 147, 0.16), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(0, 240, 255, 0.14), transparent 38%),
+    linear-gradient(180deg, #090a17 0%, #0d0e22 55%, #070812 100%);
+  color: #f8fafc;
+  overflow-x: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.vice-city-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.vice-card {
+  background: rgba(16, 18, 40, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55);
+}
+
+.vice-hero-card {
+  background: linear-gradient(135deg, rgba(20, 22, 52, 0.96) 0%, rgba(14, 16, 38, 0.96) 100%);
+  border: 1.5px solid rgba(0, 240, 255, 0.42);
+  border-radius: 20px;
+  box-shadow: 0 0 28px rgba(0, 240, 255, 0.14), 0 16px 36px rgba(2, 6, 23, 0.65);
+}
+
+.vice-vault-pill {
+  background: linear-gradient(135deg, rgba(255, 184, 0, 0.18), rgba(255, 115, 0, 0.12));
+  border: 1.5px solid rgba(255, 184, 0, 0.65);
+  box-shadow: 0 0 18px rgba(255, 184, 0, 0.2);
+}
+
+.vice-btn-primary {
+  background: linear-gradient(135deg, #ff2e93 0%, #ff6b35 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(255, 46, 147, 0.35);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.vice-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 0 26px rgba(255, 46, 147, 0.5);
+}
+
+.vice-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vice-btn-cyan {
+  background: linear-gradient(135deg, #00f0ff 0%, #0ea5e9 100%);
+  color: #06121e;
+  border: none;
+  border-radius: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.28);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.vice-btn-cyan:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.vice-btn-ghost {
+  background: rgba(30, 41, 59, 0.65);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.vice-btn-ghost:hover:not(:disabled) {
+  background: rgba(51, 65, 85, 0.78);
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+.vice-mission-passed-banner {
+  background: linear-gradient(135deg, rgba(0, 230, 118, 0.16), rgba(0, 240, 255, 0.14));
+  border: 2px solid #00e676;
+  box-shadow: 0 0 32px rgba(0, 230, 118, 0.25);
+  animation: vicePopIn 0.28s ease-out;
+}
+
+.vice-combo-badge {
+  animation: vicePulseGlow 1.6s ease-in-out infinite;
+}
+
+.vice-art-banner {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #0b0d1f;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.vice-art-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vice-comms-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(9, 12, 28, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.28);
+}
+
+.vice-scene-frame {
+  position: relative;
+  padding: 0.85rem;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(11, 14, 34, 0.96) 0%, rgba(7, 9, 22, 0.98) 100%);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+}
+
+@keyframes vicePopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes vicePulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.55);
+  }
+}
+
+/* CALM FX MODE: disables all neon glows, gradients flashes, and animations */
+.vice-city-shell.calm-fx {
+  background-image: none;
+  background-color: #0b0d17;
+}
+
+.vice-city-shell.calm-fx .vice-hero-card,
+.vice-city-shell.calm-fx .vice-card,
+.vice-city-shell.calm-fx .vice-vault-pill,
+.vice-city-shell.calm-fx .vice-btn-primary,
+.vice-city-shell.calm-fx .vice-btn-cyan,
+.vice-city-shell.calm-fx .vice-mission-passed-banner,
+.vice-city-shell.calm-fx .vice-combo-badge {
+  box-shadow: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+.vice-city-shell.calm-fx .vice-btn-primary {
+  background: #db2777;
+}
+
+.vice-city-shell.calm-fx .vice-btn-cyan {
+  background: #06b6d4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vice-city-shell *,
+  .vice-city-shell *::before,
+  .vice-city-shell *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

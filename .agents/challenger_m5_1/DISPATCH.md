@@ -1,16 +1,9 @@
-## 2026-08-09T19:02:04Z
-You are challenger_m5_1 empirically testing Milestone M5 (Architectural Documentation & E2E Verification).
-Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m5_1.
-Project root: c:\Users\beeck\git\repos\NachhilfeTest.
+## 2026-08-23T20:52:27Z
+You are Challenger 1 for Milestone M5 (Final Milestone: E2E Test Suite, TEST_READY.md & Adversarial Hardening).
+Your working directory is .agents/challenger_m5_1.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-Please read:
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\ORIGINAL_REQUEST.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\PROJECT.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m5\handoff.md
-- c:\Users\beeck\git\repos\NachhilfeTest\AI_PROMPT_GUIDELINES.md
-- c:\Users\beeck\git\repos\NachhilfeTest\PROJECT.md
-
-Empirically challenge M5:
-1. Run `npm run test` and `npm run lint`.
-2. Cross-reference documented contracts and file paths in `AI_PROMPT_GUIDELINES.md` and root `PROJECT.md` against actual codebase files (`src/utils/aiPromptGenerator.ts`, `src/components/AiPromptModal.tsx`, `src/types/student.ts`, `src/utils/studentRoster.ts`, `src/components/PracticeSessionView.tsx`, `src/pages/Dashboard.tsx`, `src/components/DiagnosticReportPrint.tsx`).
-3. Document findings and state your explicit verdict (`APPROVE` or `REQUEST_CHANGES`) in `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m5_1\handoff.md`.
+Task:
+1. Adversarially verify `src/tests/e2eDevWorkbench.test.ts` and test coverage across the entire application.
+2. Run `npm run test`, `npm run lint`, and `npm run build`.
+3. Report your empirical findings and confirmation of correctness to .agents/challenger_m5_1/handoff.md and report back.

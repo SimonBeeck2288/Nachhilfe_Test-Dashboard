@@ -1,21 +1,17 @@
-## 2026-08-09T18:48:34Z
-<USER_REQUEST>
-You are Reviewer 1 for Milestone M1 (Student Profile Expansion).
-Your working directory is `c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m1_1`.
-Please write your review report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\reviewer_m1_1\handoff.md`.
+## 2026-08-23T20:08:47Z
+You are Reviewer 1 for Milestone M1 (Dev Data Models, Storage & Prompt Generators).
+Your working directory is .agents/reviewer_m1_1.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md, /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md, and the worker handoff at /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/worker_m1/handoff.md.
 
-First, read `c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md` (R1) and Worker M1's handoff report at `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1\handoff.md`.
-
-Examine the code changes in:
-- `src/types/student.ts`
-- `src/utils/studentRoster.ts`
-- `src/components/StudentSwitcherModal.tsx`
-
-Verify:
-1. Interface extensions for `hobbies`, `learningPreferences`, `customNotes`.
-2. Storage logic and fallback defaults in `studentRoster.ts`.
-3. Preset chip selector UI and custom text inputs in `StudentSwitcherModal.tsx`.
-4. Run `npm run test` and `npm run lint`.
-
-State your explicit verdict (`APPROVE` or `REQUEST_CHANGES`) in `handoff.md` and send a summary message back to the orchestrator.
-</USER_REQUEST>
+Task:
+1. Examine code quality, correctness, completeness, edge case handling, and interface conformance in:
+   - `src/types/dev.ts`
+   - `src/utils/devStorage.ts`
+   - `src/utils/devPromptGenerator.ts`
+   - `src/data/devFeatureTestCases.ts`
+   - `src/tests/devStorage.test.ts`
+   - `src/tests/devPromptGenerator.test.ts`
+   - `src/tests/devFeatureTestCases.test.ts`
+2. Run `npm run test`, `npm run lint`, and `npm run build`.
+3. Provide your explicit verdict (APPROVE or REQUEST_CHANGES) with supporting evidence.
+4. Write your report to .agents/reviewer_m1_1/handoff.md and report back.

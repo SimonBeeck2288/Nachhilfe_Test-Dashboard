@@ -1,38 +1,34 @@
-# BRIEFING — 2026-08-09T02:43:10Z
+# BRIEFING — 2026-08-24T02:16:16Z
 
 ## Mission
-Technical survey of NachhilfeTest codebase for the Übungs-Generator (Practice Generator) feature, focusing on UI Navigation & Configuration.
+Survey the codebase to map routes/views, state management & data flow, persistence/backup schema & student isolation, and KaTeX/interactive components for the Playwright E2E and Test Agent implementation.
 
 ## 🔒 My Identity
 - Archetype: explorer
-- Roles: survey_1 (UI Navigation & Configuration)
-- Working directory: c:\Users\beeck\git\repos\NachhilfeTest\.agents\teamwork_preview_explorer_survey_1
-- Original parent: 9df8c6c8-4c10-408b-a5d9-b6ae6f4858ec
-- Milestone: Practice Generator UI Navigation & Configuration Survey
+- Roles: survey, codebase-investigation, synthesis
+- Working directory: /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_1
+- Original parent: a6cb116e-01c5-4d50-b5e3-c48bfd1ab039
+- Milestone: survey
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT implement code changes in src/
-- Focus on Navigation, Student Profile & Grade, Topic Performance & Visual Highlight, Topic Selection & Level Prefill, and Settings configuration.
+- Read-only investigation — do NOT implement
+- Document findings and technical inventory with exact file paths in handoff.md
+- Send message to parent agent when completed
 
 ## Current Parent
-- Conversation ID: 9df8c6c8-4c10-408b-a5d9-b6ae6f4858ec
-- Updated: 2026-08-09T02:43:10Z
+- Conversation ID: a6cb116e-01c5-4d50-b5e3-c48bfd1ab039
+- Updated: 2026-08-24T02:16:16Z
 
 ## Investigation State
-- **Explored paths**: `src/components/Layout.tsx`, `src/App.tsx`, `src/context/TestSessionContext.tsx`, `src/types/student.ts`, `src/types/history.ts`, `src/types/config.ts`, `src/utils/sessionHistory.ts`, `src/utils/studentRoster.ts`, `src/components/TopicAccuracyChart.tsx`, `src/components/TestConfigurator.tsx`, `src/pages/Home.tsx`, `src/pages/Dashboard.tsx`, `src/data/questions.ts`.
-- **Key findings**:
-  - Global navigation link placement in `Layout.tsx` and route `/practice` in `App.tsx`.
-  - Grade level prefilling using student profile grade level (`gradeLevel`) and subject baseline level (`mathLevel`/`englishLevel`).
-  - Historical topic performance calculation (`accuracy < 70%` highlighted as `"Ausbaubedarf"`).
-  - Flexible per-topic level selection (1–7) with quick action controls.
-  - Practice settings configuration (Subject choice: Mathe/Englisch/Both, Question count: 5/10/15/20, Timer toggle).
-- **Unexplored areas**: None for UI Navigation & Configuration scope.
+- **Explored paths**: `src/App.tsx`, `src/components/Layout.tsx`, `src/pages/*`, `src/context/TestSessionContext.tsx`, `src/utils/*`, `src/types/*`, `src/components/dev/*`, `src/components/lab/*`, `src/components/minigames/*`, `src/components/QuestionRenderer.tsx`, `src/components/FloatingCalculator.tsx`
+- **Key findings**: Complete mapping of 12 application routes, active test state flow, timer fast-forward / expire window events, LocalStorage schemas and JSON backup/sync models, multi-student isolation mechanisms, and interactive UI components (calculator, geometry diagram, fraction pie, drag-sort, matching, abacus lab).
+- **Unexplored areas**: None for survey scope.
 
 ## Key Decisions Made
-- Completed technical survey and documented detailed architecture in `analysis.md` and handoff report in `handoff.md`.
+- Fully documented all 4 target domains in `handoff.md` with file paths and line number references.
+- Verified test suite (82 files, 1013 tests passing), linter (0 errors), and build compilation.
 
 ## Artifact Index
-- DISPATCH.md — Dispatch log
-- BRIEFING.md — Working briefing index
-- analysis.md — Detailed technical survey report
-- handoff.md — 5-component summary handoff report
+- `/Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_1/handoff.md` — Comprehensive technical survey report
+- `/Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_1/progress.md` — Progress tracker
+- `/Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/.agents/teamwork_preview_explorer_survey_1/DISPATCH.md` — Original task dispatch record

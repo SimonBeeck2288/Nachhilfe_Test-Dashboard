@@ -11,12 +11,19 @@ import TestConfigurator from './components/TestConfigurator';
 import Layout from './components/Layout';
 import PracticeView from './components/PracticeView';
 import AbTestPage from './pages/AbTestPage';
+import ConceptLabPage from './pages/ConceptLabPage';
+import { VisualLogicPage } from './pages/VisualLogicPage';
+import DevWorkbench from './views/DevWorkbench';
+import MicroStepsPage from './pages/MicroStepsPage';
+import ViceCityPythagorasPage from './pages/ViceCityPythagorasPage';
 
 function App() {
   return (
-    <TestSessionProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <TestSessionProvider>
         <Routes>
+          <Route path="/pythagoras" element={<ViceCityPythagorasPage />} />
+          <Route path="/microsteps" element={<MicroStepsPage />} />
           <Route path="/" element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="warmup" element={<ModuleWarmup />} />
@@ -28,11 +35,14 @@ function App() {
             <Route path="configurator" element={<TestConfigurator />} />
             <Route path="practice" element={<PracticeView />} />
             <Route path="ab-test" element={<AbTestPage />} />
+            <Route path="lab" element={<ConceptLabPage />} />
+            <Route path="visual-logic" element={<VisualLogicPage />} />
+            <Route path="dev" element={<DevWorkbench />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
-      </BrowserRouter>
-    </TestSessionProvider>
+      </TestSessionProvider>
+    </BrowserRouter>
   );
 }
 

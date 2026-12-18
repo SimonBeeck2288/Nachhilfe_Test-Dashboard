@@ -16,12 +16,35 @@ import FloatingCalculator from '../components/FloatingCalculator';
 
 const ModuleMath: React.FC = () => {
   const navigate = useNavigate();
-  const { state, recordAnswer, updateMathLevel, togglePause, popLastAnswer } = useTestSession();
+  const { state, recordAnswer, updateMathLevel, togglePause, popLastAnswer, setActiveTestProgress, finishTest } = useTestSession();
 
-  const [questionsAsked, setQuestionsAsked] = useState<number>(0);
+  const mathAnswers = useMemo(
+    () => state.answers?.filter((a) => a.subject === 'math') || [],
+    [state.answers]
+  );
+  const initialQuestionsAsked = mathAnswers.length;
+
+  const [questionsAsked, setQuestionsAsked] = useState<number>(initialQuestionsAsked);
   const [currentLevel, setCurrentLevel] = useState<number>(state.mathLevel || 1);
-  const [streak, setStreak] = useState<Streak>({ correct: 0, incorrect: 0 });
-  const [askedIds, setAskedIds] = useState<Set<string>>(() => getPastAskedQuestionIds(state.studentId));
+  const [streak, setStreak] = useState<Streak>(() => {
+    let corr = 0;
+    let incorr = 0;
+    for (let i = mathAnswers.length - 1; i >= 0; i--) {
+      if (mathAnswers[i].isCorrect) {
+        corr++;
+        if (incorr > 0) break;
+      } else {
+        incorr++;
+        if (corr > 0) break;
+      }
+    }
+    return { correct: corr, incorrect: incorr };
+  });
+  const [askedIds, setAskedIds] = useState<Set<string>>(() => {
+    const ids = getPastAskedQuestionIds(state.studentId);
+    state.answers?.forEach((a) => ids.add(a.questionId));
+    return ids;
+  });
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
 
   const [historyStack, setHistoryStack] = useState<{
@@ -34,10 +57,15 @@ const ModuleMath: React.FC = () => {
 
   const [showIntermission, setShowIntermission] = useState<boolean>(false);
 
-  const moduleStartTime = useRef<number>(Date.now());
-  const [elapsedModuleTimeMs, setElapsedModuleTimeMs] = useState<number>(0);
+  const initialElapsedMs = (state.moduleElapsedSeconds || 0) * 1000;
+  const moduleStartTime = useRef<number>(Date.now() - initialElapsedMs);
+  const [elapsedModuleTimeMs, setElapsedModuleTimeMs] = useState<number>(initialElapsedMs);
   const [moduleTimeUp, setModuleTimeUp] = useState<boolean>(false);
   const [isFinishingCurrent, setIsFinishingCurrent] = useState<boolean>(false);
+
+  useEffect(() => {
+    setActiveTestProgress('math', '/math', Math.floor(elapsedModuleTimeMs / 1000));
+  }, [setActiveTestProgress, elapsedModuleTimeMs]);
 
   const maxDurationMins = state.customTestConfig?.maxDurationMinutes;
   const timeLimitMs = useMemo(() => {
@@ -65,6 +93,42 @@ const ModuleMath: React.FC = () => {
     }, 1000);
     return () => clearInterval(interval);
   }, [state.isPaused]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return;
+    }
+
+    const handleFastForward = (e: Event) => {
+      const customEvent = e as CustomEvent<{ seconds?: number }>;
+      const sec = customEvent.detail?.seconds ?? 60;
+      setElapsedModuleTimeMs((prev) => {
+        const next = prev + sec * 1000;
+        if (isFinite(timeLimitMs) && next >= timeLimitMs) {
+          setModuleTimeUp(true);
+        }
+        return next;
+      });
+      moduleStartTime.current -= sec * 1000;
+    };
+
+    const handleExpire = () => {
+      if (isFinite(timeLimitMs)) {
+        setElapsedModuleTimeMs(timeLimitMs);
+      }
+      setModuleTimeUp(true);
+    };
+
+    window.addEventListener('dev:timer-fast-forward', handleFastForward);
+    window.addEventListener('dev:timer-expire', handleExpire);
+
+    return () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('dev:timer-fast-forward', handleFastForward);
+        window.removeEventListener('dev:timer-expire', handleExpire);
+      }
+    };
+  }, [timeLimitMs]);
 
   const nextQuestion = useMemo(() => {
     const config = state.customTestConfig;
@@ -176,6 +240,7 @@ const ModuleMath: React.FC = () => {
 
     if (moduleTimeUp || isFinishingCurrent || !nextQuestion) {
       if (state.customTestConfig?.subject === 'math') {
+        finishTest();
         navigate('/dashboard');
       } else {
         setShowIntermission(true);
@@ -185,6 +250,7 @@ const ModuleMath: React.FC = () => {
 
   const handleFinishNow = () => {
     if (state.customTestConfig?.subject === 'math') {
+      finishTest();
       navigate('/dashboard');
     } else {
       setShowIntermission(true);
@@ -217,13 +283,49 @@ const ModuleMath: React.FC = () => {
 
   const handleIntermissionComplete = () => {
     if (state.customTestConfig?.subject === 'math') {
+      finishTest();
       navigate('/dashboard');
     } else {
+      setActiveTestProgress('english', '/english', 0);
       navigate('/english');
     }
   };
 
+  const handleProceedFromMath = () => {
+    if (state.customTestConfig?.subject === 'math') {
+      finishTest();
+      navigate('/dashboard');
+    } else {
+      setShowIntermission(true);
+    }
+  };
+
+  // Keyboard shortcut when math module is completed
+  useEffect(() => {
+    if (!currentQuestion || (moduleTimeUp && !currentQuestion)) {
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleProceedFromMath();
+        }
+      };
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('keydown', handleKeyDown);
+          }
+        };
+      }
+    }
+  });
+
   if (showIntermission) {
+    if (state.customTestConfig?.subject === 'math') {
+      finishTest();
+      navigate('/dashboard');
+      return null;
+    }
     return (
       <MiniGameIntermission
         onComplete={handleIntermissionComplete}
@@ -239,16 +341,14 @@ const ModuleMath: React.FC = () => {
         <p>Die Zeit für dieses Modul ist abgelaufen. Super gemacht!</p>
         <button
           className="btn btn-primary"
-          onClick={() => {
-            if (state.customTestConfig?.subject === 'math') {
-              navigate('/dashboard');
-            } else {
-              setShowIntermission(true);
-            }
-          }}
-          style={{ marginTop: '2rem' }}
+          onClick={handleProceedFromMath}
+          autoFocus
+          style={{ marginTop: '2rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}
         >
-          {state.customTestConfig?.subject === 'math' ? 'Weiter zur Auswertung' : 'Weiter zur Pause & Englisch'}
+          <span>{state.customTestConfig?.subject === 'math' ? 'Weiter zur Auswertung' : 'Weiter zur Pause & Englisch'}</span>
+          <kbd style={{ fontSize: '0.75rem', opacity: 0.85, padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)' }}>
+            ↵
+          </kbd>
         </button>
       </div>
     );
@@ -261,16 +361,14 @@ const ModuleMath: React.FC = () => {
         <p>Du hast das Mathe-Modul erfolgreich gemeistert!</p>
         <button
           className="btn btn-primary"
-          onClick={() => {
-            if (state.customTestConfig?.subject === 'math') {
-              navigate('/dashboard');
-            } else {
-              setShowIntermission(true);
-            }
-          }}
-          style={{ marginTop: '2rem' }}
+          onClick={handleProceedFromMath}
+          autoFocus
+          style={{ marginTop: '2rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}
         >
-          {state.customTestConfig?.subject === 'math' ? 'Weiter zur Auswertung' : 'Weiter zur Pause & Englisch'}
+          <span>{state.customTestConfig?.subject === 'math' ? 'Weiter zur Auswertung' : 'Weiter zur Pause & Englisch'}</span>
+          <kbd style={{ fontSize: '0.75rem', opacity: 0.85, padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)' }}>
+            ↵
+          </kbd>
         </button>
       </div>
     );

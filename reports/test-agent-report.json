@@ -1,0 +1,300 @@
+{
+  "version": "2.0.0",
+  "timestamp": "2026-08-24T02:48:24.789Z",
+  "totalDurationMs": 11644,
+  "mode": "headless",
+  "goalsExecuted": 5,
+  "goalsPassed": 5,
+  "goalsFailed": 0,
+  "totalAnomaliesDetected": 0,
+  "results": [
+    {
+      "goal": "golden-path",
+      "title": "Golden Path Full Diagnostic Workflow",
+      "passed": true,
+      "durationMs": 6666,
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "Navigate to root and clear session state",
+          "state": "NAVIGATING",
+          "route": "/",
+          "durationMs": 120,
+          "observation": "Root loaded cleanly with isolated empty storage",
+          "passed": true
+        },
+        {
+          "stepNumber": 2,
+          "action": "Create Student A profile (\"Agent Bot Max\", Grade 7)",
+          "state": "INTERACTING",
+          "route": "/",
+          "durationMs": 1693,
+          "observation": "Student profile created and saved in roster",
+          "passed": true
+        },
+        {
+          "stepNumber": 3,
+          "action": "Start Diagnostic and complete Module 1 Warmup",
+          "state": "INTERACTING",
+          "route": "/warmup",
+          "durationMs": 852,
+          "observation": "Warmup completed, transitioning to cognition",
+          "passed": true
+        },
+        {
+          "stepNumber": 4,
+          "action": "Execute 10-trial Stroop attention & reaction test",
+          "state": "INTERACTING",
+          "route": "/cognition",
+          "durationMs": 1102,
+          "observation": "Cognitive Stroop trials recorded with reaction metrics",
+          "passed": true
+        },
+        {
+          "stepNumber": 5,
+          "action": "Confirm adaptive level proposal and launch Math module",
+          "state": "INTERACTING",
+          "route": "/level-proposal",
+          "durationMs": 823,
+          "observation": "Adaptive level confirmed, Math module initialized",
+          "passed": true
+        },
+        {
+          "stepNumber": 6,
+          "action": "Complete Math module with timer expiration trigger",
+          "state": "INTERACTING",
+          "route": "/math",
+          "durationMs": 1673,
+          "observation": "Math answers submitted and scored",
+          "passed": true
+        },
+        {
+          "stepNumber": 7,
+          "action": "Complete meditative break and finalize English module",
+          "state": "INTERACTING",
+          "route": "/english",
+          "durationMs": 382,
+          "observation": "English diagnostic complete, transitioning to Dashboard",
+          "passed": true
+        },
+        {
+          "stepNumber": 8,
+          "action": "Assert Dashboard evaluation cards and roster persistence",
+          "state": "ASSERTING",
+          "route": "/dashboard",
+          "durationMs": 21,
+          "observation": "Scores, radar breakdown, and isolated profile validated",
+          "passed": true
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "goal": "route-audit",
+      "title": "12-Route Full Application Crawl",
+      "passed": true,
+      "durationMs": 572,
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "Audit Route: /",
+          "state": "ASSERTING",
+          "route": "/",
+          "durationMs": 44,
+          "observation": "Layout header & main mounted cleanly without exceptions on /",
+          "passed": true
+        },
+        {
+          "stepNumber": 2,
+          "action": "Audit Route: /warmup",
+          "state": "ASSERTING",
+          "route": "/warmup",
+          "durationMs": 41,
+          "observation": "Layout header & main mounted cleanly without exceptions on /warmup",
+          "passed": true
+        },
+        {
+          "stepNumber": 3,
+          "action": "Audit Route: /cognition",
+          "state": "ASSERTING",
+          "route": "/cognition",
+          "durationMs": 38,
+          "observation": "Layout header & main mounted cleanly without exceptions on /cognition",
+          "passed": true
+        },
+        {
+          "stepNumber": 4,
+          "action": "Audit Route: /level-proposal",
+          "state": "ASSERTING",
+          "route": "/level-proposal",
+          "durationMs": 40,
+          "observation": "Layout header & main mounted cleanly without exceptions on /level-proposal",
+          "passed": true
+        },
+        {
+          "stepNumber": 5,
+          "action": "Audit Route: /math",
+          "state": "ASSERTING",
+          "route": "/math",
+          "durationMs": 41,
+          "observation": "Layout header & main mounted cleanly without exceptions on /math",
+          "passed": true
+        },
+        {
+          "stepNumber": 6,
+          "action": "Audit Route: /english",
+          "state": "ASSERTING",
+          "route": "/english",
+          "durationMs": 42,
+          "observation": "Layout header & main mounted cleanly without exceptions on /english",
+          "passed": true
+        },
+        {
+          "stepNumber": 7,
+          "action": "Audit Route: /dashboard",
+          "state": "ASSERTING",
+          "route": "/dashboard",
+          "durationMs": 44,
+          "observation": "Layout header & main mounted cleanly without exceptions on /dashboard",
+          "passed": true
+        },
+        {
+          "stepNumber": 8,
+          "action": "Audit Route: /configurator",
+          "state": "ASSERTING",
+          "route": "/configurator",
+          "durationMs": 55,
+          "observation": "Layout header & main mounted cleanly without exceptions on /configurator",
+          "passed": true
+        },
+        {
+          "stepNumber": 9,
+          "action": "Audit Route: /practice",
+          "state": "ASSERTING",
+          "route": "/practice",
+          "durationMs": 66,
+          "observation": "Layout header & main mounted cleanly without exceptions on /practice",
+          "passed": true
+        },
+        {
+          "stepNumber": 10,
+          "action": "Audit Route: /ab-test",
+          "state": "ASSERTING",
+          "route": "/ab-test",
+          "durationMs": 48,
+          "observation": "Layout header & main mounted cleanly without exceptions on /ab-test",
+          "passed": true
+        },
+        {
+          "stepNumber": 11,
+          "action": "Audit Route: /lab",
+          "state": "ASSERTING",
+          "route": "/lab",
+          "durationMs": 53,
+          "observation": "Layout header & main mounted cleanly without exceptions on /lab",
+          "passed": true
+        },
+        {
+          "stepNumber": 12,
+          "action": "Audit Route: /dev",
+          "state": "ASSERTING",
+          "route": "/dev",
+          "durationMs": 60,
+          "observation": "Layout header & main mounted cleanly without exceptions on /dev",
+          "passed": true
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "goal": "a11y-matrix",
+      "title": "A11y & Visual Themes Matrix Verification",
+      "passed": true,
+      "durationMs": 1277,
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "Navigate to /dev and switch to UX & A11y Sandbox tab",
+          "state": "NAVIGATING",
+          "route": "/dev",
+          "durationMs": 877,
+          "observation": "UX Sandbox tab active",
+          "passed": true
+        },
+        {
+          "stepNumber": 2,
+          "action": "Toggle all 4 accessibility matrix switches and verify computed classes",
+          "state": "ASSERTING",
+          "route": "/dev",
+          "durationMs": 376,
+          "observation": "All 4 CSS overrides applied cleanly to root DOM element",
+          "passed": true
+        },
+        {
+          "stepNumber": 3,
+          "action": "Click Reset A11y Matrix button and assert complete class removal",
+          "state": "ASSERTING",
+          "route": "/dev",
+          "durationMs": 24,
+          "observation": "All 4 classes cleared smoothly from document.documentElement",
+          "passed": true
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "goal": "chaos-fuzzing",
+      "title": "Chaos & Adversarial Input Fuzzing",
+      "passed": true,
+      "durationMs": 1336,
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "Stress test FloatingCalculator (Zero division, clear, and decimal arithmetic)",
+          "state": "ASSERTING",
+          "route": "/math",
+          "durationMs": 1241,
+          "observation": "Sanitized error handling and clear sequences verified",
+          "passed": true
+        },
+        {
+          "stepNumber": 2,
+          "action": "Rapid adversarial navigation history traversal",
+          "state": "ASSERTING",
+          "route": "/warmup",
+          "durationMs": 95,
+          "observation": "History traversal completed without memory leaks or detached frames",
+          "passed": true
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "goal": "storage-sync",
+      "title": "Storage & Backup Sync Resilience",
+      "passed": true,
+      "durationMs": 1733,
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "Create student profile and verify persistence across hard page reload",
+          "state": "ASSERTING",
+          "route": "/",
+          "durationMs": 1731,
+          "observation": "Student profile restored intact from LocalStorage",
+          "passed": true
+        },
+        {
+          "stepNumber": 2,
+          "action": "Validate SyncPayload export schema and data structure",
+          "state": "ASSERTING",
+          "route": "/dashboard",
+          "durationMs": 2,
+          "observation": "SyncPayload schema version 1 and roster array verified",
+          "passed": true
+        }
+      ],
+      "anomalies": []
+    }
+  ]
+}

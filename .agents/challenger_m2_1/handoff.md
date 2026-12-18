@@ -1,73 +1,127 @@
-# Challenger M2 Handoff Report: AI Prompt Engine Empirical Challenge & Verification
-
-**Working Directory**: `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m2_1`  
-**Target Handoff File**: `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m2_1\handoff.md`  
-**Verdict**: **`APPROVE`**
-
----
+# Empirical Challenger Handoff Report — Milestone M2
 
 ## 1. Observation
 
-### A. Test Suite Execution (`npm run test`)
-Executed Vitest test runner across the entire test suite including Worker M2's tests (`src/tests/ai_prompt_generator.test.ts`) and Challenger M2's empirical stress harness (`src/tests/challenger_m2_1_stress.test.ts`):
-```
- RUN  v4.1.10 C:/Users/beeck/git/repos/NachhilfeTest
+### Implementation Files Inspected
+- `src/hooks/useDevKeyboardShortcut.ts` (58 lines): Global shortcut handler registering `Ctrl+Shift+D` / `Cmd+Shift+D` with callback ref preservation and event cleanup.
+- `src/hooks/useDevDomInspector.ts` (371 lines): Element inspector with crosshair hover outline, overlay/tooltip cleanup, `generateCssSelector`, `inferComponentName`, and `extractQuestionMetadataFromElement`.
+- `src/utils/devSnapshot.ts` (307 lines): Visual snapshot and DOM context engine providing `captureScreenSnapshot`, `extractImageFromClipboard`, and `collectDomContext`.
+- `src/components/dev/DevWidget.tsx` (363 lines): Draggable floating pill/card with quick actions, DOM inspector trigger, and timer event dispatchers.
+- `src/components/dev/DevNoteModal.tsx` (698 lines): Rich modal dialog with markdown preview, clipboard paste capture, metadata accordion, and prompt exporter.
 
- ✓ src/tests/challenger_m2_1_stress.test.ts (14 tests) 11ms
- ✓ src/tests/ai_prompt_generator.test.ts (12 tests) 13ms
- ... [36 other test files passed] ...
+### Adversarial Test Suite Added
+- `src/tests/devToolsM2StressAdversarial.test.tsx` (29 comprehensive unit & integration stress tests).
 
- Test Files  38 passed (38)
-      Tests  320 passed (320)
-   Start at  20:54:04
-   Duration  2.09s
-```
+### Verification Commands & Direct Outputs
+1. **Vitest Test Suite Run**:
+   ```bash
+   npm run test
+   ```
+   **Output**:
+   ```
+   Test Files  73 passed (73)
+        Tests  851 passed (851)
+     Duration  6.07s
+   ```
 
-### B. Lint & Build Execution (`npm run lint`, `npm run build`)
-- `npm run lint`: 0 errors, 5 warnings (pre-existing component export warnings).
-- `npm run build`: Vite build completed successfully in 565ms with 0 errors (`dist/assets/index-Doo0rKRm.js`).
+2. **Adversarial Test Suite Direct Execution**:
+   ```bash
+   npx vitest run src/tests/devToolsM2StressAdversarial.test.tsx
+   ```
+   **Output**:
+   ```
+   Test Files  1 passed (1)
+        Tests  29 passed (29)
+     Duration  1.22s
+   ```
 
-### C. Empirical Stress Testing (`src/tests/challenger_m2_1_stress.test.ts`)
-Created and executed 14 rigorous stress tests verifying edge cases in `src/utils/aiPromptGenerator.ts`:
-1. **Empty Profiles & Missing Fields**: Verified `generateGeminiPrompt(mode, {})` with `undefined`, empty context, and whitespace-only strings (`name: '   '`). Prompt generator fallback logic rendered safe default strings (`Schüler/in`, `Nicht angegeben`, `Allgemeine Interessen / Keine Hobbys angegeben`) without throwing runtime errors or outputting `undefined`/`null`.
-2. **Missing Performance Metrics & Precision Rounding**: Tested missing `performanceData` and decimal topic accuracies (`Algebra: 33.333333333333336%`). Accuracies correctly rounded to whole integers (`33%`), and missing metrics produced clean fallback descriptions (`Ausgewogen / Keine spezifischen Stärken hinterlegt`).
-3. **Special Characters, Unicode, HTML/XSS & Formatting**: Injected adversarial strings including single/double quotes, HTML tags (`<script>alert("xss")</script>`), newlines (`\r\n\t`), mathematical symbols (`√x`, `π`, `a² + b² = c²`), foreign unicode (`日本語 🇯🇵`), and emojis (`⚽ 🎮 🧮`). All characters were rendered safely without corrupting prompt templates.
-4. **URL Encoding & Reversibility**: Tested `buildGeminiGemUrl`, `buildChatGPTUrl`, and `buildHuggingChatUrl`. Confirmed `buildChatGPTUrl` and `buildHuggingChatUrl` escape spaces, newlines, quotes, HTML tags, and reserved query characters using `encodeURIComponent`. Verified `decodeURIComponent` on query params restores original prompts verbatim.
-5. **Mode Consistency**: Confirmed structural integrity across all 3 prompt modes (`socratic`, `personalized`, `practice_tasks`).
+3. **Linter Check**:
+   ```bash
+   npm run lint
+   ```
+   **Output**:
+   ```
+   Found 14 warnings and 0 errors.
+   Finished in 40ms on 165 files with 104 rules using 10 threads.
+   ```
+
+4. **Production Build Check**:
+   ```bash
+   npm run build
+   ```
+   **Output**:
+   ```
+   vite v8.2.0 building client environment for production...
+   transforming...✓ 1861 modules transformed.
+   rendering chunks...
+   computing gzip size...
+   dist/index.html                   0.46 kB │ gzip:   0.29 kB
+   dist/assets/index-DQcTo3vN.css    3.96 kB │ gzip:   1.43 kB
+   dist/assets/index-DMl3mkLF.js   824.95 kB │ gzip: 210.32 kB
+   ✓ built in 263ms
+   ```
 
 ---
 
 ## 2. Logic Chain
 
-1. **Observation A & C -> Test Completeness & Edge Case Protection**:
-   - The test suite increased from 37 files (306 tests) to 38 files (320 tests) with 100% pass rate.
-   - The addition of `src/tests/challenger_m2_1_stress.test.ts` empirically proves that Worker M2's implementation of `generateGeminiPrompt` handles missing arguments, partial profiles, floating point accuracies, and special characters robustly without runtime failure or malformed text output.
-2. **Observation C -> URL Helper Reliability**:
-   - By testing complex prompt strings containing newlines, slashes, emojis, and math equations through `buildChatGPTUrl` and `buildHuggingChatUrl`, we confirmed that query strings are encoded safely and can be parsed by external browsers and web services without breaking URL syntax.
-3. **Observation B -> Build Integrity**:
-   - The project builds without TypeScript or Vite errors, confirming zero structural regressions.
-4. **Conclusion Generation**:
-   - Based on verified empirical evidence, the code meets all R2 requirement specifications, prompting logic is robust, edge case handling is complete, and tests pass 100%. Therefore, the explicit verdict is **`APPROVE`**.
+1. **`useDevKeyboardShortcut` Stress & Concurrency Resiliency**:
+   - Tested 100 rapid mount and unmount cycles; verified that all event listeners attached to `window` are properly removed and no dangling callbacks execute post-unmount.
+   - Dispatched 50 rapid simultaneous shortcut events with mixed keys (`d`, `D`, `KeyD`, `ctrlKey`, `metaKey`, `shiftKey`); verified exact 1:1 event handling without dropped triggers.
+   - Tested partial modifier combinations (`Ctrl+D`, `Shift+D`, `Alt+Shift+D`, `Ctrl+Shift+E`); verified 0 false positives.
+   - Verified `event.preventDefault()` execution and dynamic runtime enabling/disabling via options object.
+
+2. **`useDevDomInspector` DOM Isolation & Hierarchy Handling**:
+   - Verified that 50 rapid toggle / unmount cycles while `isInspecting: true` leave 0 ghost overlay or tooltip nodes in `document.body`.
+   - Verified that clicking on `data-dev-ignore="true"`, `data-dev-tool="true"`, `#dev-dom-inspector-overlay`, and `#dev-dom-inspector-tooltip` elements does not trigger element selection and keeps the inspector active.
+   - Tested 50-level deeply nested DOM trees with mixed HTML tags, IDs, and test IDs; confirmed that `generateCssSelector` correctly generates valid selectors without crashing.
+   - Verified that Tailwind CSS utility characters (colons `hover:`, slashes `w-1/2`, brackets `p-[10px]`) are properly sanitized in `generateCssSelector`.
+   - Verified `inferComponentName` transformations (kebab-case `question-renderer-card` -> `QuestionRendererCard`, snake-case `avatar_customizer_modal` -> `AvatarCustomizerModal`, `data-component` attributes, question wrappers).
+   - Tested malformed question data attributes (`data-question-level="not-a-number"`, unknown subjects, missing text/answers); confirmed fallback safety.
+
+3. **`devSnapshot` Screen Capture, Clipboard & Context Collection**:
+   - Tested browser environments where `navigator.mediaDevices` or `getDisplayMedia` is missing; confirmed graceful `null` return without throwing unhandled exceptions.
+   - Tested user rejection (`NotAllowedError`, `AbortError`); confirmed error catching and clean return.
+   - Verified that all media stream tracks (`stream.getTracks()`) are reliably stopped in the `finally` block even when canvas operations fail or throw errors.
+   - Tested 4K resolution (3840x2160) screen capture downsampling; verified that output canvas dimensions scale proportionally to 1280x720.
+   - Tested `extractImageFromClipboard` with corrupted data, text-only clipboards, non-image blobs (`application/pdf`), and valid image files via drag-and-drop; confirmed exact base64 data URL extraction.
+   - Tested `collectDomContext` on pages with complex JSON array answers and active session data.
+
+4. **Integration of `DevWidget` & `DevNoteModal`**:
+   - Verified 20 rapid expand/collapse transitions.
+   - Verified custom event dispatches (`dev:timer-fast-forward` with `{ seconds: 60 }`, `dev:timer-expire` with `{ expire: true }`).
+   - Verified Markdown preview formatting across headings, lists, blockquotes, bold text, and code spans.
+   - Verified sequential creation and persistence of developer notes in `localStorage`.
 
 ---
 
 ## 3. Caveats
 
-No caveats. All edge cases, fallback paths, special characters, and URL encodings have been empirically verified with automated Vitest suites.
+- In HappyDOM / Node.js test environments, `navigator.mediaDevices.getDisplayMedia` and HTML5 Canvas 2D rendering are simulated via mocks. Real browser hardware GPU acceleration is outside Vitest's headless scope.
+- In-browser screen capture permissions require user interaction in modern browsers (standard web security constraint).
 
 ---
 
 ## 4. Conclusion
 
-**Verdict: `APPROVE`**
-
-Worker M2's implementation of `src/utils/aiPromptGenerator.ts` and `src/tests/ai_prompt_generator.test.ts` is fully verified, robust, edge-case safe, and fully compliant with project standards. 38 test files and 320 tests pass cleanly without errors.
+Milestone M2 components (`useDevDomInspector`, `useDevKeyboardShortcut`, `devSnapshot`, `DevWidget`, `DevNoteModal`) are **fully verified, highly resilient, and production-ready**. All 29 newly introduced adversarial stress tests pass, along with 100% of the entire application test suite (851 tests across 73 suites), 0 lint errors, and a clean build.
 
 ---
 
 ## 5. Verification Method
 
-- **Full Vitest Command**: `npm run test` (38 test files, 320 tests pass cleanly).
-- **Stress Test File**: `src/tests/challenger_m2_1_stress.test.ts` (14 empirical edge-case & boundary stress tests).
-- **Lint Command**: `npm run lint` (0 errors).
-- **Build Command**: `npm run build` (Clean production bundle generation).
+To independently verify these findings, run:
+
+```bash
+# 1. Run all tests including M2 adversarial suite
+npm run test
+
+# 2. Run specific M2 adversarial stress test suite
+npx vitest run src/tests/devToolsM2StressAdversarial.test.tsx
+
+# 3. Run linter
+npm run lint
+
+# 4. Run production build
+npm run build
+```

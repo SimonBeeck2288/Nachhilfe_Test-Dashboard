@@ -1,14 +1,13 @@
-## 2026-08-09T18:59:19Z
-You are challenger_m4_1 empirically testing Milestone M4 (View Integrations).
-Your working directory is c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m4_1.
-Project root: c:\Users\beeck\git\repos\NachhilfeTest.
+## 2026-08-23T20:41:57Z
+You are Challenger 1 for Milestone M4 (Routing, Layout, Timer Bridge & AGENTS.md).
+Your working directory is .agents/challenger_m4_1.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-Please read:
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\ORIGINAL_REQUEST.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\orchestrator\PROJECT.md
-- c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m4\handoff.md
-
-Empirically challenge M4 implementation:
-1. Run `npm run test` and `npm run lint`.
-2. Verify edge cases: missing performance data, unselected topics, standalone PracticeSessionView rendering, print mode hidden buttons (`no-print`), prompt mode toggling.
-3. Document findings and state your explicit verdict (`APPROVE` or `REQUEST_CHANGES`) in `c:\Users\beeck\git\repos\NachhilfeTest\.agents\challenger_m4_1\handoff.md`.
+Task:
+1. Adversarially verify App routing and Timer Event Bridge.
+2. Stress test:
+   - Route transitions to `/dev` and back to other routes (`/math`, `/dashboard`, etc.)
+   - Dispatched timer events under various payload values (`detail.seconds = 0`, `detail.seconds = 1000`, missing detail, fast repeated event bursts).
+   - Verify timer hook unmount cleanup and that event listeners do not leak or double-fire.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Report your empirical findings to .agents/challenger_m4_1/handoff.md and report back.

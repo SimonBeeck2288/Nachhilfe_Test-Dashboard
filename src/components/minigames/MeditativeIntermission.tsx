@@ -114,6 +114,24 @@ export const MeditativeIntermission: React.FC<MeditativeIntermissionProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keyboard shortcut support (Enter / Space / ArrowRight)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleComplete();
+      }
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('keydown', handleKeyDown);
+        }
+      };
+    }
+  }, [handleComplete]);
+
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
   const formattedTime = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
@@ -203,6 +221,7 @@ export const MeditativeIntermission: React.FC<MeditativeIntermissionProps> = ({
 
           <button
             onClick={handleComplete}
+            autoFocus
             style={{
               padding: '0.5rem 1rem',
               borderRadius: '0.5rem',
@@ -214,12 +233,15 @@ export const MeditativeIntermission: React.FC<MeditativeIntermissionProps> = ({
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.4rem',
+              gap: '0.5rem',
               transition: 'all 0.2s',
               boxShadow: '0 4px 12px rgba(79, 70, 229, 0.3)',
             }}
           >
             <span>Weiter</span>
+            <kbd style={{ fontSize: '0.75rem', opacity: 0.85, padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)' }}>
+              ↵
+            </kbd>
             <ArrowRight size={16} />
           </button>
         </div>

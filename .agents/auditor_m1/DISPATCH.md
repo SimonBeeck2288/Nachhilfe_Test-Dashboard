@@ -1,16 +1,20 @@
-## 2026-08-09T18:48:34Z
-<USER_REQUEST>
-You are Forensic Auditor for Milestone M1 (Student Profile Expansion).
-Your working directory is `c:\Users\beeck\git\repos\NachhilfeTest\.agents\auditor_m1`.
-Please write your audit report to `c:\Users\beeck\git\repos\NachhilfeTest\.agents\auditor_m1\handoff.md`.
+## 2026-08-23T20:08:47Z
+You are the Forensic Integrity Auditor for Milestone M1 (Dev Data Models, Storage & Prompt Generators).
+Your working directory is .agents/auditor_m1.
+Read /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/ORIGINAL_REQUEST.md and /Users/Simon.Beeck/projects/Nachhilfe_Test-Dashboard/PROJECT.md.
 
-First, read `c:\Users\beeck\git\repos\NachhilfeTest\.agents\ORIGINAL_REQUEST.md` (R1) and Worker M1's handoff report at `c:\Users\beeck\git\repos\NachhilfeTest\.agents\worker_m1\handoff.md`.
-
-Audit the code changes in `src/types/student.ts`, `src/utils/studentRoster.ts`, and `src/components/StudentSwitcherModal.tsx`.
-Check for:
-1. Any dummy, mock, or fake logic written to pass tests instead of real implementations.
-2. Any hardcoded test results, bypassed validations, or shortcut hacks.
-3. Genuine data structures, state persistence, and UI component rendering.
-
-State your explicit audit verdict (`CLEAN` or `INTEGRITY VIOLATION`) in `handoff.md` and send a summary message back to the orchestrator.
-</USER_REQUEST>
+Task:
+1. Perform forensic integrity verification of all code written for Milestone M1:
+   - `src/types/dev.ts`
+   - `src/utils/devStorage.ts`
+   - `src/utils/devPromptGenerator.ts`
+   - `src/data/devFeatureTestCases.ts`
+   - `src/tests/devStorage.test.ts`
+   - `src/tests/devPromptGenerator.test.ts`
+   - `src/tests/devFeatureTestCases.test.ts`
+2. Audit checks:
+   - Check for hardcoded test results, facade implementations, mock short-circuiting, dummy return values, or evasion tactics.
+   - Verify genuine implementation of storage CRUD, prompt templating, and test case definitions.
+3. Run `npm run test`, `npm run lint`, and `npm run build`.
+4. Render your verdict (CLEAN or INTEGRITY VIOLATION) with full evidence.
+5. Write your report to .agents/auditor_m1/handoff.md and report back.
