@@ -106,6 +106,21 @@ const Layout: React.FC = () => {
         >
           <Brain size={32} color="var(--primary)" />
           <h2>DiagnoseTool</h2>
+          <span
+            title="App-Version"
+            style={{
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              color: '#64748B',
+              backgroundColor: '#F1F5F9',
+              border: '1px solid #E2E8F0',
+              padding: '0.12rem 0.45rem',
+              borderRadius: '999px',
+              marginLeft: '0.2rem',
+            }}
+          >
+            v0.1.0
+          </span>
         </Link>
         
         <nav style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
