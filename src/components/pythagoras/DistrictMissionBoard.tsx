@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { CheckCircle2, Flame, Lock, Play, ShieldAlert, Star, Trophy } from 'lucide-react';
-import { PYTHAGORAS_STEPS } from '../../microsteps/pythagorasCurriculum';
 import {
   getDistrictById,
   getDistrictForStep,
@@ -10,11 +9,13 @@ import {
 import {
   applyWeeklyCurve,
   getCampaignStats,
+  getMissionTier,
   getNextRecommendedStepId,
   getWeeklyEarnedMinutes,
   isDistrictBossUnlocked,
   previewMissionReward,
 } from '../../pythagoras/viceCityEngine';
+import { ALL_VICE_STEP_IDS, getMissionTitle, TIER_LABELS } from '../../pythagoras/viceCityTiers';
 import type { ViceCityGameState, ViceDistrictId } from '../../pythagoras/viceCityTypes';
 
 interface DistrictMissionBoardProps {
@@ -33,10 +34,11 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
   onStartBoss,
 }) => {
   const recommendedStepId = getNextRecommendedStepId(gameState);
-  const recommendedStep = PYTHAGORAS_STEPS.find((s) => s.id === recommendedStepId) ?? PYTHAGORAS_STEPS[0];
-  const recommendedMeta = getViceMissionMeta(recommendedStep.id);
-  const recommendedDistrict = getDistrictForStep(recommendedStep.id);
-  const recommendedReward = previewMissionReward(gameState, recommendedStep.id);
+  const recommendedTitle = getMissionTitle(recommendedStepId);
+  const recommendedTier = getMissionTier(gameState, recommendedStepId);
+  const recommendedMeta = getViceMissionMeta(recommendedStepId);
+  const recommendedDistrict = getDistrictForStep(recommendedStepId);
+  const recommendedReward = previewMissionReward(gameState, recommendedStepId);
 
   const selectedDistrict = getDistrictById(selectedDistrictId);
   const bossUnlocked = isDistrictBossUnlocked(gameState, selectedDistrict.id);
@@ -57,12 +59,12 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
       }
       if (e.key === 'Enter') {
         e.preventDefault();
-        onStartMission(recommendedStep.id);
+        onStartMission(recommendedStepId);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onStartMission, recommendedStep.id]);
+  }, [onStartMission, recommendedStepId]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -141,15 +143,15 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
               >
                 LOOT: +{recommendedReward.minutes} MIN GTA 6
               </span>
-              <span style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>
-                4 Aufgaben · kein Zeitdruck
+              <span style={{ fontSize: '0.76rem', color: '#00F0FF', fontWeight: 800 }}>
+                {TIER_LABELS[recommendedTier]}
               </span>
             </div>
 
             <h1 style={{ margin: '0.15rem 0 0', fontSize: '1.5rem', fontWeight: 900, color: '#FFFFFF' }}>
               {recommendedMeta.codename}
               <span style={{ color: '#94A3B8', fontWeight: 600, fontSize: '0.95rem', marginLeft: '0.6rem' }}>
-                ({recommendedStep.title})
+                ({recommendedTitle})
               </span>
             </h1>
 
@@ -177,7 +179,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
             <button
               type="button"
               data-testid="start-next-mission-btn"
-              onClick={() => onStartMission(recommendedStep.id)}
+              onClick={() => onStartMission(recommendedStepId)}
               className="vice-btn-primary"
               style={{
                 padding: '0.9rem 1.55rem',
@@ -335,12 +337,13 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
           }}
         >
           {selectedDistrict.stepIds.map((stepId) => {
-            const step = PYTHAGORAS_STEPS.find((s) => s.id === stepId);
-            if (!step) return null;
+            const orderNum = ALL_VICE_STEP_IDS.indexOf(stepId) + 1;
+            const title = getMissionTitle(stepId);
             const meta = getViceMissionMeta(stepId);
             const record = gameState.clearedMissions[stepId];
             const reward = previewMissionReward(gameState, stepId);
-            const isNext = stepId === recommendedStep.id;
+            const tier = getMissionTier(gameState, stepId);
+            const isNext = stepId === recommendedStepId;
 
             return (
               <div
@@ -361,7 +364,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
                   <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#94A3B8' }}>
-                    #{step.order} · {stepId.toUpperCase()}
+                    #{orderNum} · Tier {tier}/4
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                     {record?.cleanSweepClaimed && (
@@ -410,7 +413,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
 
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '1rem', color: '#F8FAFC' }}>{meta.codename}</div>
-                  <div style={{ fontSize: '0.8rem', color: '#94A3B8', marginTop: '0.1rem' }}>{step.title}</div>
+                  <div style={{ fontSize: '0.8rem', color: '#94A3B8', marginTop: '0.1rem' }}>{title}</div>
                 </div>
 
                 <button

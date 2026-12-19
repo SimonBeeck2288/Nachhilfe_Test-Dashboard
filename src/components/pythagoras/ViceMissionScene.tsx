@@ -182,6 +182,96 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
         );
       }
 
+      // vc-mix-1: Street Mix (+ & −) — switches between Cash Stacker and Cut & Drop!
+      case 'vc-mix-1': {
+        const a = nums[0] ?? 24;
+        const b = nums[1] ?? 13;
+        const isPlus = question.prompt.includes('+');
+        const res = isPlus ? a + b : Math.max(0, a - b);
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <CashStackSvg amount={a} accent={isPlus ? 'green' : 'gold'} label={`$${a}`} />
+            <span style={{ fontSize: '1.85rem', fontWeight: 900, color: isPlus ? '#00E676' : '#FF2E93' }}>
+              {isPlus ? '+' : '−'}
+            </span>
+            <CashStackSvg amount={b} accent={isPlus ? 'green' : 'pink'} label={isPlus ? `$${b}` : `-$${b}`} crossed={!isPlus} />
+            <span style={{ fontSize: '1.6rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
+            <CashStackSvg
+              amount={isSolved ? res : Math.max(10, res)}
+              accent={isSolved ? 'gold' : 'dim'}
+              label={isSolved ? `$${res}` : '?'}
+            />
+          </div>
+        );
+      }
+
+      // vc-dec-1 & vc-dec-2: Euro & 10-Cent Coins Stack
+      case 'vc-dec-1':
+      case 'vc-dec-2': {
+        const isPlus = question.prompt.includes('+');
+        const a = nums[0] ?? 0.4;
+        const b = nums[1] ?? 0.3;
+        const res = Math.round((isPlus ? a + b : a - b) * 10) / 10;
+        const fmtEur = (v: number) => `${v.toFixed(2).replace('.', ',')} €`;
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
+            <div style={{ padding: '0.6rem 0.95rem', borderRadius: '12px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1.5px solid #38BDF8', fontWeight: 900, color: '#E0F2FE' }}>
+              {fmtEur(a)}
+            </div>
+            <span style={{ fontSize: '1.6rem', fontWeight: 900, color: isPlus ? '#00E676' : '#FF2E93' }}>
+              {isPlus ? '+' : '−'}
+            </span>
+            <div style={{ padding: '0.6rem 0.95rem', borderRadius: '12px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1.5px solid #38BDF8', fontWeight: 900, color: '#E0F2FE' }}>
+              {fmtEur(b)}
+            </div>
+            <span style={{ fontSize: '1.5rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
+            <div style={{ padding: '0.6rem 1rem', borderRadius: '12px', backgroundColor: isSolved ? 'rgba(0, 230, 118, 0.18)' : 'rgba(15, 23, 42, 0.9)', border: `2px solid ${isSolved ? '#00E676' : '#FFB800'}`, fontWeight: 900, color: isSolved ? '#00E676' : '#FFB800' }}>
+              {isSolved ? fmtEur(res) : '?,? €'}
+            </div>
+          </div>
+        );
+      }
+
+      // vc-neg-1, vc-neg-2, vc-mix-2: Neon Thermometer / Sub-Zero Gauge
+      case 'vc-neg-1':
+      case 'vc-neg-2':
+      case 'vc-mix-2': {
+        const signedMatches = question.prompt.match(/-?\d+(?:,\d+)?/g) ?? [];
+        const startVal = Number((signedMatches[0] ?? '0').replace(',', '.'));
+        const endVal = isSolved ? Number(question.correctAnswer.replace(',', '.')) : null;
+        const marks = [-12, -8, -4, 0, 4, 8];
+        const toX = (v: number) => {
+          const clamped = Math.max(-14, Math.min(10, v));
+          return 24 + ((clamped + 14) / 24) * 352;
+        };
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
+            <svg viewBox="0 0 400 74" style={{ width: '100%', maxWidth: 420, height: 'auto' }} role="img" aria-label="Thermometer Skala">
+              <line x1={24} y1={38} x2={376} y2={38} stroke="#475569" strokeWidth={3} />
+              {/* Zero line */}
+              <line x1={toX(0)} y1={18} x2={toX(0)} y2={54} stroke="#FFB800" strokeWidth={2.5} />
+              {marks.map((m) => (
+                <g key={m}>
+                  <line x1={toX(m)} y1={32} x2={toX(m)} y2={44} stroke={m === 0 ? '#FFB800' : '#94A3B8'} strokeWidth={1.8} />
+                  <text x={toX(m)} y={64} textAnchor="middle" fontSize={11} fontWeight={700} fill={m < 0 ? '#38BDF8' : m === 0 ? '#FFB800' : '#00E676'}>
+                    {m}
+                  </text>
+                </g>
+              ))}
+              {Number.isFinite(startVal) && (
+                <circle cx={toX(startVal)} cy={38} r={6.5} fill="#00F0FF" stroke="#080914" strokeWidth={2} />
+              )}
+              {endVal !== null && Number.isFinite(endVal) && (
+                <circle cx={toX(endVal)} cy={38} r={6.5} fill="#00E676" stroke="#080914" strokeWidth={2} />
+              )}
+            </svg>
+            <div style={{ fontSize: '0.74rem', color: '#94A3B8', fontWeight: 700 }}>
+              Links = kälter / Schulden (−) · Gelb = 0 · Rechts = wärmer / Plus (+)
+            </div>
+          </div>
+        );
+      }
+
       // py-04: Turbo Multiplier — Nitro canisters grid (a rows × b bottles)
       case 'py-04': {
         const rows = Math.min(8, Math.max(1, nums[0] ?? 6));

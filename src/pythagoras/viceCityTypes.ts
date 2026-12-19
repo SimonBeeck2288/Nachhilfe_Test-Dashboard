@@ -1,7 +1,10 @@
 import type { MicroQuestion } from '../microsteps/types';
 
+export type MissionTier = 1 | 2 | 3 | 4;
+
 export type ViceDistrictId =
   | 'py_grundlagen'
+  | 'vc_komma_neg'
   | 'py_quadrate'
   | 'py_wurzeln'
   | 'py_gleichungen'
@@ -51,6 +54,7 @@ export type VaultTransactionType =
   | 'clean_sweep'
   | 'mission_replay'
   | 'effort_retry'
+  | 'breakdown_bonus'
   | 'boss_clear'
   | 'boss_replay'
   | 'calibration'
@@ -82,6 +86,15 @@ export interface BossClearRecord {
   clearedAt: string;
 }
 
+export interface RecentMistakeRecord {
+  stepId: string;
+  codename: string;
+  prompt: string;
+  userAnswer: string;
+  correctAnswer: string;
+  timestamp: string;
+}
+
 export interface ViceCityGameState {
   studentId: string;
   studentName: string;
@@ -92,10 +105,28 @@ export interface ViceCityGameState {
   bestCombo: number;
   clearedMissions: Record<string, MissionClearRecord>;
   clearedBosses: Record<string, BossClearRecord>;
+  missionTiers: Record<string, MissionTier>;
+  consecutiveFailsByStep: Record<string, number>;
+  recentMistakes: RecentMistakeRecord[];
   calibrationRewardClaimed: boolean;
   calmFx: boolean;
   transactions: VaultTransaction[];
   updatedAt: string;
+}
+
+export interface BreakdownStep {
+  label: string;
+  prompt: string;
+  answer: string;
+  acceptedAnswers?: string[];
+  hint: string;
+}
+
+export interface TaskBreakdown {
+  originalPrompt: string;
+  title: string;
+  steps: BreakdownStep[];
+  whyItWorks: string;
 }
 
 export interface RunQuestionOutcome {
@@ -108,6 +139,10 @@ export interface RunQuestionOutcome {
 
 export interface MissionRunOutcome {
   stepId: string;
+  tier: MissionTier;
+  nextTier: MissionTier;
+  isStagnating: boolean;
+  consecutiveFails: number;
   passed: boolean;
   isFirstClear: boolean;
   isCleanSweep: boolean;

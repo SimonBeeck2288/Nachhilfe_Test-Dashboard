@@ -2,8 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
+  Bot,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Flame,
   Lightbulb,
   RotateCcw,
@@ -13,7 +16,6 @@ import {
   Vault,
 } from 'lucide-react';
 import { isMicroAnswerCorrect } from '../../microsteps/engine';
-import { PYTHAGORAS_STEPS } from '../../microsteps/pythagorasCurriculum';
 import type { MicroQuestion } from '../../microsteps/types';
 import { getDistrictById, getDistrictForStep, getViceMissionMeta } from '../../pythagoras/viceCityData';
 import {
@@ -21,20 +23,29 @@ import {
   clampQuestionSeconds,
   MISSION_PASS_THRESHOLD,
 } from '../../pythagoras/viceCityEngine';
+import { getMissionTitle, TIER_LABELS } from '../../pythagoras/viceCityTiers';
+import {
+  buildStagnationTeacherPrompt,
+  GEMINI_APP_URL,
+} from '../../pythagoras/viceCityPromptBuilder';
 import type {
   BossRunOutcome,
   MissionRunOutcome,
+  MissionTier,
   RunQuestionOutcome,
   ViceDistrictId,
 } from '../../pythagoras/viceCityTypes';
 import { MiniPythagorasCalculator } from '../microsteps/MiniPythagorasCalculator';
-import { VisualAidRenderer } from '../microsteps/VisualAidRenderer';
 import { ViceMissionScene } from './ViceMissionScene';
+import { BreakdownMinigame } from './BreakdownMinigame';
+import { KiCoachChatModal } from './KiCoachChatModal';
 
 export interface HeistRunProps {
   mode: 'mission' | 'boss';
   stepId?: string;
   districtId: ViceDistrictId;
+  tier: MissionTier;
+  studentName: string;
   questions: MicroQuestion[];
   calmFx: boolean;
   onCompleteMission: (
@@ -42,7 +53,8 @@ export interface HeistRunProps {
     correctCount: number,
     totalCount: number,
     maxCombo: number,
-    totalActiveSeconds: number
+    totalActiveSeconds: number,
+    missedQuestions?: Array<{ prompt: string; userAnswer: string; correctAnswer: string }>
   ) => MissionRunOutcome;
   onCompleteBoss: (
     districtId: ViceDistrictId,
@@ -50,6 +62,7 @@ export interface HeistRunProps {
     totalCount: number,
     totalActiveSeconds: number
   ) => BossRunOutcome;
+  onBreakdownCracked: (stepId: string) => number;
   onBackToBoard: () => void;
   onRetry: () => void;
   onContinueNext: () => void;
@@ -61,27 +74,32 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
   mode,
   stepId,
   districtId,
+  tier,
+  studentName,
   questions,
   calmFx,
   onCompleteMission,
   onCompleteBoss,
+  onBreakdownCracked,
   onBackToBoard,
   onRetry,
   onContinueNext,
 }) => {
   const district = getDistrictById(districtId);
-  const currentStep = useMemo(() => {
-    const targetId = stepId ?? questions[0]?.stepId ?? district.stepIds[0];
-    return PYTHAGORAS_STEPS.find((s) => s.id === targetId) ?? PYTHAGORAS_STEPS[0];
-  }, [stepId, questions, district]);
+  const currentStepId = useMemo(
+    () => stepId ?? questions[0]?.stepId ?? district.stepIds[0] ?? 'py-01',
+    [stepId, questions, district]
+  );
 
   const [qIndex, setQIndex] = useState(0);
   const [inputVal, setInputVal] = useState('');
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
-  const [showBriefing, setShowBriefing] = useState(false);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [questionStartMs, setQuestionStartMs] = useState(() => Date.now());
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [showPromptPreview, setShowPromptPreview] = useState(false);
+  const [isCoachChatOpen, setIsCoachChatOpen] = useState(false);
 
   const [lastOutcome, setLastOutcome] = useState<RunQuestionOutcome | null>(null);
   const [history, setHistory] = useState<RunQuestionOutcome[]>([]);
@@ -93,10 +111,8 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
   const nextBtnRef = useRef<HTMLButtonElement>(null);
 
   const currentQuestion = questions[qIndex] ?? questions[0];
-  const activeStepForQuestion = useMemo(() => {
-    return PYTHAGORAS_STEPS.find((s) => s.id === currentQuestion?.stepId) ?? currentStep;
-  }, [currentQuestion, currentStep]);
-  const missionMeta = getViceMissionMeta(activeStepForQuestion.id);
+  const activeStepId = currentQuestion?.stepId ?? currentStepId;
+  const missionMeta = getViceMissionMeta(activeStepId);
 
   // Focus management per question & feedback state
   useEffect(() => {
@@ -141,12 +157,20 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
       const correctCount = history.filter((h) => h.isCorrect).length;
       const totalActiveSeconds = history.reduce((sum, h) => sum + h.elapsedSeconds, 0);
       if (mode === 'mission') {
+        const missedForLog = history
+          .filter((h) => !h.isCorrect)
+          .map((h) => ({
+            prompt: h.question.prompt,
+            userAnswer: h.userAnswer,
+            correctAnswer: h.question.correctAnswer,
+          }));
         const res = onCompleteMission(
-          currentStep.id,
+          currentStepId,
           correctCount,
           questions.length,
           maxCombo,
-          totalActiveSeconds
+          totalActiveSeconds,
+          missedForLog
         );
         setMissionResult(res);
       } else {
@@ -160,23 +184,13 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
     setInputVal('');
     setSelectedChoice(null);
     setLastOutcome(null);
-    setShowBriefing(false);
     setQuestionStartMs(Date.now());
   };
 
-  // Keyboard shortcuts for choices (1-4) and Enter on feedback/summary
+  // Keyboard shortcuts for choices (1-4) and Enter on feedback
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (missionResult || bossResult) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const passed = missionResult ? missionResult.passed : Boolean(bossResult?.passed);
-          if (passed) {
-            onContinueNext();
-          } else {
-            onRetry();
-          }
-        }
         return;
       }
 
@@ -204,7 +218,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
   });
 
   // =========================================================================
-  // RESULT SCREEN
+  // RESULT SCREEN (with Safe-Cracker Breakdown Minigame & Gemini KI-Coach)
   // =========================================================================
   if (missionResult || bossResult) {
     const passed = missionResult ? missionResult.passed : Boolean(bossResult?.passed);
@@ -216,8 +230,9 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
     const updatedVault = missionResult
       ? missionResult.updatedState.vaultMinutes
       : bossResult?.updatedState.vaultMinutes ?? 0;
+    const isStagnating = Boolean(missionResult?.isStagnating);
 
-    const activeMeta = getViceMissionMeta(currentStep.id);
+    const activeMeta = getViceMissionMeta(currentStepId);
     const storyBeat =
       mode === 'boss'
         ? passed
@@ -226,6 +241,32 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
         : passed
           ? `${activeMeta.speaker}: ${activeMeta.storyOutro}`
           : `${activeMeta.speaker}: ${activeMeta.storyIntro}`;
+
+    const teacherPrompt = buildStagnationTeacherPrompt({
+      studentName,
+      missionCodename: mode === 'boss' ? district.bossName : activeMeta.codename,
+      stepTitle: getMissionTitle(currentStepId),
+      tier: missionResult?.tier ?? tier,
+      consecutiveFails: missionResult?.consecutiveFails ?? 0,
+      missedQuestions: missed.map((m) => ({
+        prompt: m.question.prompt,
+        userAnswer: m.userAnswer,
+        correctAnswer: m.question.correctAnswer,
+      })),
+    });
+
+    const handleLaunchGeminiCoach = async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(teacherPrompt);
+        }
+      } catch {
+        // Fallback: open preview so user can copy manually
+        setShowPromptPreview(true);
+      }
+      setPromptCopied(true);
+      window.open(GEMINI_APP_URL, '_blank', 'noopener,noreferrer');
+    };
 
     return (
       <section
@@ -277,13 +318,24 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
                   : 'KNAPP DANEBEN — EINSATZ ZÄHLT!'}
             </div>
             <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.65rem', fontWeight: 900, color: '#FFFFFF' }}>
-              {mode === 'boss' ? district.bossName : getViceMissionMeta(currentStep.id).codename}
+              {mode === 'boss' ? district.bossName : activeMeta.codename}
             </h2>
             <p style={{ margin: '0.25rem 0 0', color: '#CBD5E1', fontSize: '0.95rem' }}>
               Ergebnis: <strong style={{ color: '#FFFFFF' }}>{correctCount} / {questions.length}</strong> richtig
               {missionResult?.isCleanSweep ? ' · Clean Sweep!' : ''}
               {!passed && ` (Für Clear brauchst du ${mode === 'boss' ? BOSS_PASS_THRESHOLD : MISSION_PASS_THRESHOLD}/${questions.length})`}
             </p>
+            {missionResult && (
+              <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: missionResult.passed ? '#00F0FF' : '#FDE68A' }}>
+                {missionResult.passed
+                  ? missionResult.nextTier > missionResult.tier
+                    ? `Schwierigkeit steigt: Nächstes Mal ${TIER_LABELS[missionResult.nextTier]}`
+                    : `Max-Stufe erreicht (${TIER_LABELS[missionResult.nextTier]})`
+                  : missionResult.nextTier < missionResult.tier
+                    ? `Automatisch sanfter: Nächster Versuch startet auf ${TIER_LABELS[missionResult.nextTier]}`
+                    : `Wir bleiben entspannt auf ${TIER_LABELS[missionResult.nextTier]}`}
+              </div>
+            )}
           </div>
 
           <div
@@ -311,76 +363,120 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           </div>
         </div>
 
-        {/* Loot Breakdown */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.6rem',
-            padding: '0.8rem 1rem',
-            borderRadius: '12px',
-            backgroundColor: 'rgba(10, 12, 28, 0.72)',
-            border: '1px solid rgba(148, 163, 184, 0.2)',
-            fontSize: '0.84rem',
-            color: '#CBD5E1',
-          }}
-        >
-          {missionResult && (
-            <>
-              <span>
-                Basis-Loot: <strong style={{ color: '#FFFFFF' }}>+{missionResult.earnedMinutes} Min</strong>
-              </span>
-              {missionResult.cleanSweepMinutes > 0 && (
-                <span>
-                  · Clean-Sweep-Bonus: <strong style={{ color: '#FFB800' }}>+{missionResult.cleanSweepMinutes} Min</strong>
-                </span>
-              )}
-              <span>
-                · Respect: <strong style={{ color: '#00F0FF' }}>+{missionResult.respectEarned} XP</strong>
-              </span>
-            </>
-          )}
-          {bossResult && (
-            <>
-              <span>
-                Boss-Loot: <strong style={{ color: '#FFFFFF' }}>+{bossResult.earnedMinutes} Min</strong>
-              </span>
-              <span>
-                · Respect: <strong style={{ color: '#00F0FF' }}>+{bossResult.respectEarned} XP</strong>
-              </span>
-            </>
-          )}
-        </div>
-
-        {/* Concise mistake review (if any) */}
-        {missed.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.04em' }}>
-              KURZER RECAP ({missed.length} {missed.length === 1 ? 'Stolperstelle' : 'Stolperstellen'}):
-            </div>
-            {missed.map((m) => (
-              <div
-                key={m.question.id}
-                style={{
-                  padding: '0.75rem 0.95rem',
-                  borderRadius: '12px',
-                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                  border: '1px solid rgba(255, 184, 0, 0.28)',
-                  fontSize: '0.88rem',
-                }}
-              >
-                <div style={{ fontWeight: 700, color: '#F8FAFC' }}>{m.question.prompt}</div>
-                <div style={{ color: '#CBD5E1', marginTop: '0.2rem' }}>
-                  Deine Antwort: <span style={{ color: '#FDA4AF' }}>{m.userAnswer}</span> · Richtig:{' '}
-                  <strong style={{ color: '#00E676' }}>{m.question.correctAnswer}</strong>
-                </div>
-                <div style={{ color: '#00F0FF', marginTop: '0.25rem', fontSize: '0.82rem' }}>
-                  Pro-Tipp: {m.proTip}
+        {/* Stagnation KI-Coach Banner (prominent on >= 2 consecutive fails, compact otherwise if missed > 0) */}
+        {(isStagnating || missed.length > 0) && (
+          <div
+            data-testid="ki-coach-panel"
+            style={{
+              padding: isStagnating ? '1rem 1.15rem' : '0.75rem 1rem',
+              borderRadius: '14px',
+              background: isStagnating
+                ? 'linear-gradient(135deg, rgba(129, 140, 248, 0.22), rgba(0, 240, 255, 0.14))'
+                : 'rgba(15, 23, 42, 0.78)',
+              border: isStagnating
+                ? '1.5px solid #818CF8'
+                : '1px solid rgba(148, 163, 184, 0.24)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.65rem',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 280px' }}>
+                <Bot size={22} color="#818CF8" />
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 900, color: '#C7D2FE', letterSpacing: '0.04em' }}>
+                    {isStagnating
+                      ? 'STAGNATION ERKANNT — HOL DIR DEN KI-COACH!'
+                      : 'ZUSÄTZLICHE HILFE: GEDULDIGER KI-COACH'}
+                  </div>
+                  <div style={{ fontSize: '0.84rem', color: '#CBD5E1' }}>
+                    Chatte direkt hier im Spiel Schritt für Schritt mit Rico (Gemini API) oder kopiere den Prompt für die Gemini-App.
+                  </div>
                 </div>
               </div>
-            ))}
+
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-testid="open-ingame-coach-btn"
+                  onClick={() => setIsCoachChatOpen(true)}
+                  className={isStagnating ? 'vice-btn-primary' : 'vice-btn-cyan'}
+                  style={{
+                    padding: '0.6rem 1rem',
+                    fontSize: '0.84rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                  }}
+                >
+                  <Bot size={15} />
+                  In-Game KI-Coach starten
+                </button>
+                <button
+                  type="button"
+                  data-testid="launch-gemini-coach-btn"
+                  onClick={handleLaunchGeminiCoach}
+                  className="vice-btn-ghost"
+                  style={{
+                    padding: '0.58rem 0.9rem',
+                    fontSize: '0.82rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                  }}
+                >
+                  {promptCopied ? <Check size={14} color="#00E676" /> : <Copy size={14} />}
+                  {promptCopied ? 'Kopiert!' : 'Gemini App'}
+                  <ExternalLink size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPromptPreview((v) => !v)}
+                  className="vice-btn-ghost"
+                  style={{ padding: '0.55rem 0.75rem', fontSize: '0.78rem' }}
+                >
+                  {showPromptPreview ? 'Prompt ausblenden' : 'Prompt'}
+                </button>
+              </div>
+            </div>
+
+            {showPromptPreview && (
+              <textarea
+                readOnly
+                value={teacherPrompt}
+                rows={7}
+                style={{
+                  width: '100%',
+                  padding: '0.65rem',
+                  borderRadius: '10px',
+                  backgroundColor: '#060814',
+                  color: '#CBD5E1',
+                  border: '1px solid rgba(129, 140, 248, 0.35)',
+                  fontSize: '0.78rem',
+                  fontFamily: 'monospace',
+                  resize: 'vertical',
+                }}
+              />
+            )}
           </div>
         )}
+
+        {/* Interactive Post-Run Safe-Cracker Breakdown Minigame */}
+        {missed.length > 0 && (
+          <BreakdownMinigame
+            missedItems={missed}
+            onTaskCracked={onBreakdownCracked}
+            onAskKiCoach={() => setIsCoachChatOpen(true)}
+          />
+        )}
+
+        <KiCoachChatModal
+          isOpen={isCoachChatOpen}
+          onClose={() => setIsCoachChatOpen(false)}
+          missionLabel={`${mode === 'boss' ? district.bossName : activeMeta.codename} · ${TIER_LABELS[missionResult?.tier ?? tier]}`}
+          systemPrompt={teacherPrompt}
+        />
 
         {/* Actions */}
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -406,7 +502,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
             }}
           >
             <RotateCcw size={16} />
-            {passed ? 'Nochmal spielen' : 'Sofort nochmal [Enter]'}
+            {passed ? `Nächstes Tier (${TIER_LABELS[missionResult?.nextTier ?? tier]})` : 'Nochmal versuchen'}
           </button>
 
           {passed && (
@@ -432,10 +528,9 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
   }
 
   // =========================================================================
-  // ACTIVE QUESTION ARENA
+  // ACTIVE QUESTION ARENA (Clean Run — No Direct Help Mid-Run)
   // =========================================================================
-  const headerAccent = mode === 'boss' ? '#FF2E93' : getDistrictForStep(currentStep.id).accentColor;
-  const learnGuide = activeStepForQuestion.learnGuide;
+  const headerAccent = mode === 'boss' ? '#FF2E93' : getDistrictForStep(currentStepId).accentColor;
   const correctCheer = RESPECTFUL_CORRECT_LINES[qIndex % RESPECTFUL_CORRECT_LINES.length];
 
   return (
@@ -471,7 +566,9 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
 
           <div>
             <div style={{ fontSize: '0.72rem', fontWeight: 800, color: headerAccent, letterSpacing: '0.05em' }}>
-              {mode === 'boss' ? `BEZIRKS-BOSS · ${district.name.toUpperCase()}` : `${district.name.toUpperCase()} · ${activeStepForQuestion.id.toUpperCase()}`}
+              {mode === 'boss'
+                ? `BEZIRKS-BOSS · ${district.name.toUpperCase()}`
+                : `${district.name.toUpperCase()} · ${TIER_LABELS[tier].toUpperCase()}`}
             </div>
             <div style={{ fontSize: '1rem', fontWeight: 900, color: '#FFFFFF' }}>
               {mode === 'boss' ? district.bossName : missionMeta.codename}
@@ -507,7 +604,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           </span>
         </div>
 
-        {/* Combo & Optional Briefing */}
+        {/* Combo Badge (Clean Run — no mid-run help spoilers) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <span
             className={!calmFx && combo >= 2 ? 'vice-combo-badge' : undefined}
@@ -527,65 +624,8 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
             {combo >= 2 ? <Flame size={13} color="#00F0FF" /> : <Sparkles size={13} />}
             COMBO x{Math.max(1, combo)}
           </span>
-
-          {learnGuide && (
-            <button
-              type="button"
-              onClick={() => setShowBriefing((v) => !v)}
-              className="vice-btn-ghost"
-              style={{
-                padding: '0.35rem 0.7rem',
-                fontSize: '0.78rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                borderColor: showBriefing ? '#00F0FF' : undefined,
-                color: showBriefing ? '#00F0FF' : '#E2E8F0',
-              }}
-            >
-              <BookOpen size={13} />
-              ? Briefing
-            </button>
-          )}
         </div>
       </div>
-
-      {/* Collapsible Optional Briefing */}
-      {showBriefing && learnGuide && (
-        <div
-          className="vice-card"
-          style={{
-            padding: '1rem 1.2rem',
-            borderColor: 'rgba(0, 240, 255, 0.4)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.6rem',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#00F0FF', letterSpacing: '0.05em' }}>
-            HEIST-BRIEFING (SPICKZETTEL)
-          </div>
-          <p style={{ margin: 0, color: '#E2E8F0', fontSize: '0.92rem' }}>{learnGuide.explanation}</p>
-          <div
-            style={{
-              padding: '0.75rem 0.9rem',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(10, 12, 28, 0.78)',
-              border: '1px solid rgba(148, 163, 184, 0.2)',
-              fontSize: '0.88rem',
-              color: '#CBD5E1',
-            }}
-          >
-            <strong style={{ color: '#FFFFFF' }}>Beispiel: {learnGuide.workedExample.problem}</strong>
-            <ul style={{ margin: '0.35rem 0 0 1.1rem', padding: 0 }}>
-              {learnGuide.workedExample.steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
-          </div>
-          {learnGuide.visualAid && <VisualAidRenderer aid={learnGuide.visualAid} theme="vice" />}
-        </div>
-      )}
 
       {/* Main Question Card */}
       <section
@@ -640,7 +680,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
 
         <ViceMissionScene
           question={currentQuestion}
-          stepId={activeStepForQuestion.id}
+          stepId={activeStepId}
           isSolved={Boolean(lastOutcome)}
           isCorrect={Boolean(lastOutcome?.isCorrect)}
         />

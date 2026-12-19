@@ -1,7 +1,16 @@
-import React, { useState } from 'react';
-import { CheckCircle2, Coins, RotateCcw, ShieldCheck, X } from 'lucide-react';
-import { PYTHAGORAS_STEPS } from '../../microsteps/pythagorasCurriculum';
+import React, { useEffect, useState } from 'react';
+import { Bot, CheckCircle2, Coins, KeyRound, Lock, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { ALL_VICE_STEP_IDS, getMissionTitle } from '../../pythagoras/viceCityTiers';
 import {
+  getSavedGeminiApiKey,
+  getSavedGeminiModel,
+  saveGeminiApiKey,
+  saveGeminiModel,
+  type GeminiCoachModel,
+} from '../../pythagoras/viceCityGeminiClient';
+import { hasCoachPin, setCoachPin, verifyCoachPin } from '../../pythagoras/viceCityStorage';
+import {
+  getMissionTier,
   getWeeklyCurveLabel,
   getWeeklyEarnedMinutes,
   WEEKLY_HOMEWORK_BASE_MINUTES,
@@ -30,8 +39,61 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
 }) => {
   const [customMinutes, setCustomMinutes] = useState('20');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [apiKeyDraft, setApiKeyDraft] = useState(() => getSavedGeminiApiKey());
+  const [geminiModel, setGeminiModel] = useState<GeminiCoachModel>(() => getSavedGeminiModel());
+  const [apiKeySavedMsg, setApiKeySavedMsg] = useState<string | null>(null);
+
+  // Coach PIN Lock State (auto-locks every time the drawer closes)
+  const [pinConfigured, setPinConfigured] = useState(() => hasCoachPin());
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [isChangingPin, setIsChangingPin] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsUnlocked(false);
+      setPinInput('');
+      setPinConfirm('');
+      setPinError(null);
+      setIsChangingPin(false);
+    } else {
+      setPinConfigured(hasCoachPin());
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const handleSetupPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim().length < 3) {
+      setPinError('Bitte mindestens 3 Zeichen wählen.');
+      return;
+    }
+    if (pinInput.trim() !== pinConfirm.trim()) {
+      setPinError('Die beiden Eingaben stimmen nicht überein.');
+      return;
+    }
+    setCoachPin(pinInput);
+    setPinConfigured(true);
+    setIsUnlocked(true);
+    setIsChangingPin(false);
+    setPinInput('');
+    setPinConfirm('');
+    setPinError(null);
+  };
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (verifyCoachPin(pinInput)) {
+      setIsUnlocked(true);
+      setPinInput('');
+      setPinError(null);
+    } else {
+      setPinError('Falsches Coach-Passwort.');
+    }
+  };
 
   const weeklyEarned = getWeeklyEarnedMinutes(gameState);
   const weeklyTotalWithHomework = WEEKLY_HOMEWORK_BASE_MINUTES + weeklyEarned;
@@ -72,7 +134,7 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <ShieldCheck size={20} color="#00E676" />
+            {isUnlocked ? <ShieldCheck size={20} color="#00E676" /> : <Lock size={20} color="#FFB800" />}
             <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#FFFFFF' }}>
               Coach-Tresor & Budget
             </h2>
@@ -86,6 +148,105 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
             <X size={20} />
           </button>
         </div>
+
+        {/* LOCK GATE: First-time PIN setup OR Password Unlock */}
+        {!isUnlocked ? (
+          <div
+            data-testid="coach-pin-gate"
+            style={{
+              padding: '1.15rem',
+              borderRadius: '14px',
+              backgroundColor: 'rgba(18, 22, 48, 0.92)',
+              border: '1.5px solid rgba(255, 184, 0, 0.45)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.85rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#FFB800', fontWeight: 900, fontSize: '0.9rem' }}>
+              <KeyRound size={17} />
+              {pinConfigured ? 'Coach-Bereich gesperrt' : 'Einmalig Coach-Passwort festlegen'}
+            </div>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#CBD5E1', lineHeight: 1.45 }}>
+              {pinConfigured
+                ? 'Bitte Coach-Passwort eingeben, um Minuten auszuzahlen, Missionen freizuschalten oder Einstellungen zu ändern.'
+                : 'Lege eine PIN oder ein kurzes Passwort fest (mind. 3 Zeichen), damit niemand versehentlich GTA-Minuten oder Missionen schummelt.'}
+            </p>
+
+            {!pinConfigured ? (
+              <form onSubmit={handleSetupPin} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <input
+                  type="password"
+                  autoFocus
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value);
+                    setPinError(null);
+                  }}
+                  placeholder="Neues Passwort / PIN (mind. 3 Zeichen)"
+                  aria-label="Neues Coach-Passwort"
+                  style={{
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(0, 240, 255, 0.4)',
+                    backgroundColor: '#070916',
+                    color: '#FFFFFF',
+                    fontSize: '0.95rem',
+                  }}
+                />
+                <input
+                  type="password"
+                  value={pinConfirm}
+                  onChange={(e) => {
+                    setPinConfirm(e.target.value);
+                    setPinError(null);
+                  }}
+                  placeholder="Passwort wiederholen"
+                  aria-label="Coach-Passwort wiederholen"
+                  style={{
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(0, 240, 255, 0.4)',
+                    backgroundColor: '#070916',
+                    color: '#FFFFFF',
+                    fontSize: '0.95rem',
+                  }}
+                />
+                {pinError && <div style={{ fontSize: '0.8rem', color: '#FDA4AF', fontWeight: 700 }}>{pinError}</div>}
+                <button type="submit" className="vice-btn-primary" style={{ padding: '0.68rem', fontSize: '0.9rem' }}>
+                  Passwort speichern & entsperren
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleUnlock} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <input
+                  type="password"
+                  autoFocus
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value);
+                    setPinError(null);
+                  }}
+                  placeholder="Coach-Passwort eingeben..."
+                  aria-label="Coach-Passwort eingeben"
+                  style={{
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(255, 184, 0, 0.5)',
+                    backgroundColor: '#070916',
+                    color: '#FFFFFF',
+                    fontSize: '0.95rem',
+                  }}
+                />
+                {pinError && <div style={{ fontSize: '0.8rem', color: '#FDA4AF', fontWeight: 700 }}>{pinError}</div>}
+                <button type="submit" className="vice-btn-cyan" style={{ padding: '0.68rem', fontSize: '0.9rem' }}>
+                  Entsperren
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <>
 
         {/* Vault Balance & Quick Redeem */}
         <div
@@ -214,6 +375,86 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
           </div>
         </div>
 
+        {/* In-Game KI-Coach (Gemini API) Settings */}
+        <div
+          style={{
+            padding: '0.95rem',
+            borderRadius: '14px',
+            backgroundColor: 'rgba(18, 22, 48, 0.85)',
+            border: '1px solid rgba(129, 140, 248, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 800, color: '#C7D2FE' }}>
+            <Bot size={15} color="#818CF8" />
+            IN-GAME KI-COACH (GEMINI API)
+          </div>
+          <div style={{ fontSize: '0.75rem', color: '#94A3B8' }}>
+            Optionaler kostenloser Key aus Google AI Studio — bleibt nur lokal in diesem Browser.
+          </div>
+          <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <input
+              type="password"
+              value={apiKeyDraft}
+              onChange={(e) => {
+                setApiKeyDraft(e.target.value);
+                setApiKeySavedMsg(null);
+              }}
+              placeholder="AIza..."
+              aria-label="Gemini API-Key im Coach-Drawer"
+              style={{
+                flex: 1,
+                padding: '0.42rem 0.6rem',
+                borderRadius: '8px',
+                border: '1px solid rgba(148, 163, 184, 0.35)',
+                backgroundColor: '#070916',
+                color: '#FFFFFF',
+                fontSize: '0.8rem',
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                saveGeminiApiKey(apiKeyDraft);
+                setApiKeySavedMsg(apiKeyDraft.trim() ? 'Key lokal gespeichert ✓' : 'Key entfernt');
+              }}
+              className="vice-btn-cyan"
+              style={{ padding: '0.42rem 0.7rem', fontSize: '0.76rem' }}
+            >
+              Speichern
+            </button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.75rem' }}>
+            <label style={{ color: '#94A3B8' }}>
+              Modell:{' '}
+              <select
+                value={geminiModel}
+                onChange={(e) => {
+                  const m = e.target.value as GeminiCoachModel;
+                  setGeminiModel(m);
+                  saveGeminiModel(m);
+                }}
+                style={{
+                  backgroundColor: '#070916',
+                  color: '#E2E8F0',
+                  border: '1px solid rgba(148, 163, 184, 0.3)',
+                  borderRadius: '6px',
+                  padding: '0.2rem 0.4rem',
+                  fontSize: '0.75rem',
+                }}
+              >
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Empfohlen · Free Tier)</option>
+                <option value="gemini-helium">gemini-helium</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </label>
+            {apiKeySavedMsg && <span style={{ color: '#00E676', fontWeight: 700 }}>{apiKeySavedMsg}</span>}
+          </div>
+        </div>
+
         {/* Recent Transactions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.04em' }}>
@@ -254,13 +495,14 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
             COACH OVERRIDE (MISSIONEN FREISCHALTEN)
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', maxHeight: 200, overflowY: 'auto' }}>
-            {PYTHAGORAS_STEPS.map((step) => {
-              const isCleared = Boolean(gameState.clearedMissions[step.id]);
+            {ALL_VICE_STEP_IDS.map((stepId, idx) => {
+              const isCleared = Boolean(gameState.clearedMissions[stepId]);
+              const tier = getMissionTier(gameState, stepId);
               return (
                 <button
-                  key={step.id}
+                  key={stepId}
                   type="button"
-                  onClick={() => onToggleMission(step.id)}
+                  onClick={() => onToggleMission(stepId)}
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -276,7 +518,7 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
                   }}
                 >
                   <span>
-                    #{step.order} {step.title}
+                    #{idx + 1} {getMissionTitle(stepId)} (T{tier})
                   </span>
                   <CheckCircle2 size={14} color={isCleared ? '#00E676' : '#475569'} />
                 </button>
@@ -285,8 +527,59 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
           </div>
         </div>
 
-        {/* Reset */}
-        <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '0.75rem' }}>
+        {/* Change Coach PIN & Reset */}
+        <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.2)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          {!isChangingPin ? (
+            <button
+              type="button"
+              onClick={() => {
+                setIsChangingPin(true);
+                setPinInput('');
+                setPinConfirm('');
+                setPinError(null);
+              }}
+              className="vice-btn-ghost"
+              style={{
+                width: '100%',
+                padding: '0.45rem',
+                fontSize: '0.78rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <KeyRound size={13} />
+              Coach-Passwort ändern
+            </button>
+          ) : (
+            <form onSubmit={handleSetupPin} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <input
+                type="password"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="Neues Passwort (mind. 3 Zeichen)"
+                style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(0, 240, 255, 0.4)', backgroundColor: '#070916', color: '#FFFFFF', fontSize: '0.82rem' }}
+              />
+              <input
+                type="password"
+                value={pinConfirm}
+                onChange={(e) => setPinConfirm(e.target.value)}
+                placeholder="Wiederholen"
+                style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(0, 240, 255, 0.4)', backgroundColor: '#070916', color: '#FFFFFF', fontSize: '0.82rem' }}
+              />
+              {pinError && <div style={{ fontSize: '0.76rem', color: '#FDA4AF' }}>{pinError}</div>}
+              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                <button type="submit" className="vice-btn-cyan" style={{ flex: 1, padding: '0.42rem', fontSize: '0.78rem' }}>
+                  Speichern
+                </button>
+                <button type="button" onClick={() => setIsChangingPin(false)} className="vice-btn-ghost" style={{ padding: '0.42rem 0.7rem', fontSize: '0.78rem' }}>
+                  Abbruch
+                </button>
+              </div>
+            </form>
+          )}
+
           {!confirmReset ? (
             <button
               type="button"
@@ -330,6 +623,8 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
             </div>
           )}
         </div>
+          </>
+        )}
       </aside>
     </div>
   );

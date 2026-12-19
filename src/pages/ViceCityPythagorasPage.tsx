@@ -15,12 +15,14 @@ import type { MicroQuestion } from '../microsteps/types';
 import { getDistrictForStep, getViceMissionMeta } from '../pythagoras/viceCityData';
 import {
   applyFastTrackCalibration,
+  awardBreakdownBonus,
   coachAdjustVault,
   coachToggleMissionCleared,
   evaluateBossRun,
   evaluateMissionRun,
   generateDistrictBossQuestions,
   generateMissionRunQuestions,
+  getMissionTier,
   getNextRecommendedStepId,
   redeemVaultMinutes,
 } from '../pythagoras/viceCityEngine';
@@ -30,18 +32,21 @@ import {
   saveViceCityState,
   syncClearedStepsToMicroProgress,
 } from '../pythagoras/viceCityStorage';
-import type { ViceCityGameState, ViceDistrictId } from '../pythagoras/viceCityTypes';
+import type { MissionTier, ViceCityGameState, ViceDistrictId } from '../pythagoras/viceCityTypes';
 import { ViceCityHud } from '../components/pythagoras/ViceCityHud';
 import { DistrictMissionBoard } from '../components/pythagoras/DistrictMissionBoard';
 import { HeistRunArena } from '../components/pythagoras/HeistRunArena';
 import { CoachVaultDrawer } from '../components/pythagoras/CoachVaultDrawer';
+import { KiCoachChatModal } from '../components/pythagoras/KiCoachChatModal';
 import { VisualAidRenderer } from '../components/microsteps/VisualAidRenderer';
+import { buildStagnationTeacherPrompt } from '../pythagoras/viceCityPromptBuilder';
+import { getMissionTitle, TIER_LABELS } from '../pythagoras/viceCityTiers';
 import '../styles/viceCity.css';
 
 type ViceView =
   | { kind: 'board' }
-  | { kind: 'mission'; stepId: string; districtId: ViceDistrictId; questions: MicroQuestion[]; runKey: number }
-  | { kind: 'boss'; districtId: ViceDistrictId; questions: MicroQuestion[]; runKey: number }
+  | { kind: 'mission'; stepId: string; districtId: ViceDistrictId; tier: MissionTier; questions: MicroQuestion[]; runKey: number }
+  | { kind: 'boss'; districtId: ViceDistrictId; tier: MissionTier; questions: MicroQuestion[]; runKey: number }
   | { kind: 'calibration'; placement: PlacementState; questionStartMs: number; bonusAwarded?: number };
 
 const ViceCityPythagorasPage: React.FC = () => {
@@ -60,6 +65,7 @@ const ViceCityPythagorasPage: React.FC = () => {
   const [view, setView] = useState<ViceView>({ kind: 'board' });
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const [isCoachOpen, setIsCoachOpen] = useState(false);
+  const [isBoardChatOpen, setIsBoardChatOpen] = useState(false);
   const [calibInput, setCalibInput] = useState('');
 
   useEffect(() => {
@@ -85,21 +91,31 @@ const ViceCityPythagorasPage: React.FC = () => {
   const handleStartMission = useCallback(
     (stepId: string) => {
       const district = getDistrictForStep(stepId);
-      const seed = (gameState.clearedMissions[stepId]?.attempts ?? 0) * 4 + Date.now() % 11;
-      const questions = generateMissionRunQuestions(stepId, seed);
+      const tier = getMissionTier(gameState, stepId);
+      const seed = (gameState.clearedMissions[stepId]?.attempts ?? 0) * 4 + (Date.now() % 11);
+      const questions = generateMissionRunQuestions(stepId, seed, tier);
       setSelectedDistrictId(district.id);
-      setView({ kind: 'mission', stepId, districtId: district.id, questions, runKey: Date.now() });
+      setView({ kind: 'mission', stepId, districtId: district.id, tier, questions, runKey: Date.now() });
     },
-    [gameState.clearedMissions]
+    [gameState]
   );
 
   const handleStartBoss = useCallback(
     (districtId: ViceDistrictId) => {
-      const seed = (gameState.clearedBosses[districtId]?.attempts ?? 0) * 5 + Date.now() % 13;
-      const questions = generateDistrictBossQuestions(districtId, seed);
-      setView({ kind: 'boss', districtId, questions, runKey: Date.now() });
+      const seed = (gameState.clearedBosses[districtId]?.attempts ?? 0) * 5 + (Date.now() % 13);
+      const questions = generateDistrictBossQuestions(districtId, seed, 2);
+      setView({ kind: 'boss', districtId, tier: 2, questions, runKey: Date.now() });
     },
     [gameState.clearedBosses]
+  );
+
+  const handleBreakdownCracked = useCallback(
+    (stepId: string): number => {
+      const { updatedState, earnedMinutes } = awardBreakdownBonus(gameState, stepId);
+      setGameState(saveViceCityState(updatedState));
+      return earnedMinutes;
+    },
+    [gameState]
   );
 
   const handleCompleteMission = useCallback(
@@ -108,7 +124,8 @@ const ViceCityPythagorasPage: React.FC = () => {
       correctCount: number,
       totalCount: number,
       maxCombo: number,
-      totalActiveSeconds: number
+      totalActiveSeconds: number,
+      missedQuestions: Array<{ prompt: string; userAnswer: string; correctAnswer: string }> = []
     ) => {
       const outcome = evaluateMissionRun(
         gameState,
@@ -118,7 +135,21 @@ const ViceCityPythagorasPage: React.FC = () => {
         maxCombo,
         totalActiveSeconds
       );
-      const saved = saveViceCityState(outcome.updatedState);
+      const nowIso = new Date().toISOString();
+      const codename = getViceMissionMeta(stepId).codename;
+      const newMistakes = missedQuestions.map((m) => ({
+        stepId,
+        codename,
+        prompt: m.prompt,
+        userAnswer: m.userAnswer,
+        correctAnswer: m.correctAnswer,
+        timestamp: nowIso,
+      }));
+      const mergedMistakes = [...newMistakes, ...(outcome.updatedState.recentMistakes ?? [])].slice(0, 5);
+      const saved = saveViceCityState({
+        ...outcome.updatedState,
+        recentMistakes: mergedMistakes,
+      });
       setGameState(saved);
       if (outcome.passed) {
         syncClearedStepsToMicroProgress(activeStudentId, activeStudentName, [stepId]);
@@ -230,6 +261,7 @@ const ViceCityPythagorasPage: React.FC = () => {
           onToggleCalmFx={handleToggleCalmFx}
           onStartFastTrack={handleStartFastTrack}
           onOpenCoachDrawer={() => setIsCoachOpen(true)}
+          onOpenKiCoachChat={() => setIsBoardChatOpen(true)}
         />
 
         {view.kind === 'board' && (
@@ -248,10 +280,13 @@ const ViceCityPythagorasPage: React.FC = () => {
             mode={view.kind}
             stepId={view.kind === 'mission' ? view.stepId : undefined}
             districtId={view.districtId}
+            tier={view.tier}
+            studentName={activeStudentName}
             questions={view.questions}
             calmFx={gameState.calmFx}
             onCompleteMission={handleCompleteMission}
             onCompleteBoss={handleCompleteBoss}
+            onBreakdownCracked={handleBreakdownCracked}
             onBackToBoard={() => setView({ kind: 'board' })}
             onRetry={() => {
               if (view.kind === 'mission') {
@@ -420,6 +455,36 @@ const ViceCityPythagorasPage: React.FC = () => {
         onToggleMission={handleToggleMission}
         onResetGame={handleResetGame}
       />
+
+      {(() => {
+        const focusId = getNextRecommendedStepId(gameState);
+        const focusMeta = getViceMissionMeta(focusId);
+        const focusTier = getMissionTier(gameState, focusId);
+        const clearedCodenames = Object.keys(gameState.clearedMissions).map(
+          (id) => getViceMissionMeta(id).codename
+        );
+        const recentForPrompt = (gameState.recentMistakes ?? []).slice(0, 3).map((m) => ({
+          prompt: m.prompt,
+          userAnswer: m.userAnswer,
+          correctAnswer: m.correctAnswer,
+        }));
+        return (
+          <KiCoachChatModal
+            isOpen={isBoardChatOpen}
+            onClose={() => setIsBoardChatOpen(false)}
+            missionLabel={`${focusMeta.codename} · ${TIER_LABELS[focusTier]}`}
+            systemPrompt={buildStagnationTeacherPrompt({
+              studentName: activeStudentName,
+              missionCodename: focusMeta.codename,
+              stepTitle: getMissionTitle(focusId),
+              tier: focusTier,
+              consecutiveFails: gameState.consecutiveFailsByStep?.[focusId] ?? 0,
+              recentlyClearedCodenames: clearedCodenames,
+              missedQuestions: recentForPrompt,
+            })}
+          />
+        );
+      })()}
 
       <StudentSwitcherModal isOpen={isSwitcherOpen} onClose={() => setIsSwitcherOpen(false)} />
       <DevWidget />

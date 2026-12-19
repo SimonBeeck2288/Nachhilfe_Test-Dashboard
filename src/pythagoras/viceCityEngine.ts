@@ -1,9 +1,14 @@
-import { PYTHAGORAS_STEPS } from '../microsteps/pythagorasCurriculum';
 import type { MicroQuestion } from '../microsteps/types';
 import { getDistrictById, getDistrictForStep, VICE_DISTRICTS } from './viceCityData';
+import {
+  ALL_VICE_STEP_IDS,
+  generateTieredMissionQuestions,
+  getMissionTitle,
+} from './viceCityTiers';
 import type {
   BossRunOutcome,
   MissionRunOutcome,
+  MissionTier,
   VaultTransaction,
   VaultTransactionType,
   ViceCityGameState,
@@ -107,30 +112,37 @@ function makeTx(
   };
 }
 
-export function generateMissionRunQuestions(stepId: string, seedOffset = 0): MicroQuestion[] {
-  const step = PYTHAGORAS_STEPS.find((s) => s.id === stepId) ?? PYTHAGORAS_STEPS[0];
-  const questions: MicroQuestion[] = [];
-  for (let i = 0; i < MISSION_RUN_LENGTH; i++) {
-    questions.push(step.generateQuestion(seedOffset + i));
+export function getMissionTier(state: ViceCityGameState, stepId: string): MissionTier {
+  const stored = state.missionTiers?.[stepId];
+  if (stored === 1 || stored === 2 || stored === 3 || stored === 4) {
+    return stored;
   }
-  return questions;
+  return 1;
 }
 
-export function generateDistrictBossQuestions(districtId: ViceDistrictId, seedOffset = 0): MicroQuestion[] {
-  const district = getDistrictById(districtId);
-  const districtSteps = district.stepIds
-    .map((id) => PYTHAGORAS_STEPS.find((s) => s.id === id))
-    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+export function generateMissionRunQuestions(
+  stepId: string,
+  seedOffset = 0,
+  tier: MissionTier = 1
+): MicroQuestion[] {
+  return generateTieredMissionQuestions(stepId, tier, seedOffset, MISSION_RUN_LENGTH);
+}
 
-  if (districtSteps.length === 0) {
-    return generateMissionRunQuestions(PYTHAGORAS_STEPS[0].id, seedOffset);
+export function generateDistrictBossQuestions(
+  districtId: ViceDistrictId,
+  seedOffset = 0,
+  tier: MissionTier = 2
+): MicroQuestion[] {
+  const district = getDistrictById(districtId);
+  if (district.stepIds.length === 0) {
+    return generateTieredMissionQuestions(ALL_VICE_STEP_IDS[0], tier, seedOffset, BOSS_RUN_LENGTH);
   }
 
   const questions: MicroQuestion[] = [];
   for (let i = 0; i < BOSS_RUN_LENGTH; i++) {
-    // Spread across steps in reverse/forward mix so later skills and fundamentals are both tested
-    const step = districtSteps[i % districtSteps.length];
-    questions.push(step.generateQuestion(seedOffset + i + 3));
+    const stepId = district.stepIds[i % district.stepIds.length];
+    const [q] = generateTieredMissionQuestions(stepId, tier, seedOffset + i + 1, 1);
+    questions.push(q);
   }
   return questions;
 }
@@ -171,10 +183,16 @@ export function evaluateMissionRun(
   now: Date = new Date()
 ): MissionRunOutcome {
   const district = getDistrictForStep(stepId);
-  const step = PYTHAGORAS_STEPS.find((s) => s.id === stepId);
-  const stepTitle = step?.title ?? stepId;
+  const stepTitle = getMissionTitle(stepId);
+  const currentTier = getMissionTier(state, stepId);
 
   const passed = correctCount >= Math.min(MISSION_PASS_THRESHOLD, totalCount);
+  const nextTier = (passed ? Math.min(4, currentTier + 1) : Math.max(1, currentTier - 1)) as MissionTier;
+
+  const prevFails = state.consecutiveFailsByStep?.[stepId] ?? 0;
+  const consecutiveFails = passed ? 0 : prevFails + 1;
+  const isStagnating = !passed && consecutiveFails >= 2;
+
   const existing = state.clearedMissions[stepId];
   // A fast-tracked step with 0 played attempts still grants a proper clear reward once played
   const alreadyClearedByPlay = Boolean(existing && !existing.fastTracked);
@@ -196,14 +214,15 @@ export function evaluateMissionRun(
       earnedMinutes = applyWeeklyCurve(base, weeklyBefore);
       respectEarned = 100 + correctCount * 15;
       newTransactions.push(
-        makeTx('mission_clear', earnedMinutes, `Mission Passed: ${stepTitle}`, now, stepId)
+        makeTx('mission_clear', earnedMinutes, `Mission Passed (T${currentTier}): ${stepTitle}`, now, stepId)
       );
     } else {
-      const replayBase = Math.max(3, Math.min(6, activeMinutesCounted));
+      // Climbing to a higher tier still pays slightly better than a flat replay
+      const replayBase = Math.max(3, Math.min(7, activeMinutesCounted + (nextTier > currentTier ? 2 : 0)));
       earnedMinutes = applyWeeklyCurve(replayBase, weeklyBefore);
-      respectEarned = 35 + correctCount * 10;
+      respectEarned = 40 + correctCount * 10;
       newTransactions.push(
-        makeTx('mission_replay', earnedMinutes, `Replay Bonus: ${stepTitle}`, now, stepId)
+        makeTx('mission_replay', earnedMinutes, `Tier ${currentTier} Bonus: ${stepTitle}`, now, stepId)
       );
     }
 
@@ -248,12 +267,24 @@ export function evaluateMissionRun(
     respectXp: state.respectXp + respectEarned,
     bestCombo: Math.max(state.bestCombo, maxCombo),
     clearedMissions: updatedCleared,
+    missionTiers: {
+      ...(state.missionTiers ?? {}),
+      [stepId]: nextTier,
+    },
+    consecutiveFailsByStep: {
+      ...(state.consecutiveFailsByStep ?? {}),
+      [stepId]: consecutiveFails,
+    },
     transactions: [...newTransactions.reverse(), ...state.transactions].slice(0, 80),
     updatedAt: now.toISOString(),
   };
 
   return {
     stepId,
+    tier: currentTier,
+    nextTier,
+    isStagnating,
+    consecutiveFails,
     passed,
     isFirstClear,
     isCleanSweep,
@@ -265,6 +296,28 @@ export function evaluateMissionRun(
     activeMinutesCounted,
     updatedState,
   };
+}
+
+/**
+ * Awards +1 Min (subject to weekly curve) + Respect XP when the student cracks a missed task in the Breakdown Minigame.
+ */
+export function awardBreakdownBonus(
+  state: ViceCityGameState,
+  stepId: string,
+  now: Date = new Date()
+): { updatedState: ViceCityGameState; earnedMinutes: number } {
+  const weeklyBefore = getWeeklyEarnedMinutes(state, now);
+  const earnedMinutes = applyWeeklyCurve(1, weeklyBefore);
+  const tx = makeTx('breakdown_bonus', earnedMinutes, `Safe-Cracker Nachbesprechung: ${getMissionTitle(stepId)}`, now, stepId);
+  const updatedState: ViceCityGameState = {
+    ...state,
+    vaultMinutes: state.vaultMinutes + earnedMinutes,
+    totalEarnedMinutes: state.totalEarnedMinutes + earnedMinutes,
+    respectXp: state.respectXp + 15,
+    transactions: [tx, ...state.transactions].slice(0, 80),
+    updatedAt: now.toISOString(),
+  };
+  return { updatedState, earnedMinutes };
 }
 
 /**
@@ -473,12 +526,12 @@ export function isDistrictBossUnlocked(state: ViceCityGameState, districtId: Vic
 }
 
 export function getNextRecommendedStepId(state: ViceCityGameState): string {
-  for (const step of PYTHAGORAS_STEPS) {
-    if (!state.clearedMissions[step.id]) {
-      return step.id;
+  for (const id of ALL_VICE_STEP_IDS) {
+    if (!state.clearedMissions[id]) {
+      return id;
     }
   }
-  return PYTHAGORAS_STEPS[PYTHAGORAS_STEPS.length - 1]?.id ?? 'py-26';
+  return ALL_VICE_STEP_IDS[ALL_VICE_STEP_IDS.length - 1] ?? 'py-26';
 }
 
 export function getCampaignStats(state: ViceCityGameState): {
@@ -488,8 +541,8 @@ export function getCampaignStats(state: ViceCityGameState): {
   totalBossesCount: number;
   cleanSweepsCount: number;
 } {
-  const totalMissionsCount = PYTHAGORAS_STEPS.length;
-  const clearedMissionsCount = PYTHAGORAS_STEPS.filter((s) => Boolean(state.clearedMissions[s.id])).length;
+  const totalMissionsCount = ALL_VICE_STEP_IDS.length;
+  const clearedMissionsCount = ALL_VICE_STEP_IDS.filter((id) => Boolean(state.clearedMissions[id])).length;
   const totalBossesCount = VICE_DISTRICTS.length;
   const clearedBossesCount = VICE_DISTRICTS.filter((d) => Boolean(state.clearedBosses[d.id])).length;
   const cleanSweepsCount = Object.values(state.clearedMissions).filter((m) => m.cleanSweepClaimed).length;

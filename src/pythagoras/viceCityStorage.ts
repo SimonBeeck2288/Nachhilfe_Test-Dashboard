@@ -3,8 +3,68 @@ import { getNextStepInGoal } from '../microsteps/goals';
 import type { ViceCityGameState } from './viceCityTypes';
 
 const VICE_STORAGE_KEY = 'vice_city_pythagoras_v1';
+const COACH_PIN_STORAGE_KEY = 'vice_city_coach_pin_hash_v1';
 
 let memoryStore: Record<string, ViceCityGameState> = {};
+let memoryPinHash = '';
+
+/**
+ * Simple salted deterministic hash so the Coach PIN is not stored in plain text in localStorage.
+ */
+function hashCoachPin(rawPin: string): string {
+  const input = `vc_coach_salt_90::${rawPin.trim()}`;
+  let h1 = 0xdeadbeef ^ input.length;
+  let h2 = 0x41c6ce57 ^ input.length;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export function hasCoachPin(): boolean {
+  const storage = getStorage();
+  const stored = storage ? storage.getItem(COACH_PIN_STORAGE_KEY) : memoryPinHash;
+  return Boolean(stored && stored.trim().length > 0);
+}
+
+export function setCoachPin(newPin: string): boolean {
+  const clean = newPin.trim();
+  if (clean.length < 3) return false;
+  const hashed = hashCoachPin(clean);
+  memoryPinHash = hashed;
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.setItem(COACH_PIN_STORAGE_KEY, hashed);
+    } catch {
+      // ignore
+    }
+  }
+  return true;
+}
+
+export function verifyCoachPin(candidate: string): boolean {
+  const storage = getStorage();
+  const stored = storage ? storage.getItem(COACH_PIN_STORAGE_KEY) : memoryPinHash;
+  if (!stored) return false;
+  return hashCoachPin(candidate) === stored;
+}
+
+export function clearCoachPin(): void {
+  memoryPinHash = '';
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.removeItem(COACH_PIN_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
 
 function getStorage(): Storage | null {
   try {
@@ -63,6 +123,9 @@ export function createInitialViceCityState(
     bestCombo: 0,
     clearedMissions: {},
     clearedBosses: {},
+    missionTiers: {},
+    consecutiveFailsByStep: {},
+    recentMistakes: [],
     calibrationRewardClaimed: false,
     calmFx: defaultCalmFx,
     transactions: [],
@@ -85,6 +148,9 @@ export function loadViceCityState(
     studentName: studentName || existing.studentName,
     clearedMissions: existing.clearedMissions ?? {},
     clearedBosses: existing.clearedBosses ?? {},
+    missionTiers: existing.missionTiers ?? {},
+    consecutiveFailsByStep: existing.consecutiveFailsByStep ?? {},
+    recentMistakes: Array.isArray(existing.recentMistakes) ? existing.recentMistakes : [],
     transactions: Array.isArray(existing.transactions) ? existing.transactions : [],
     calmFx: typeof existing.calmFx === 'boolean' ? existing.calmFx : defaultCalmFx,
   };

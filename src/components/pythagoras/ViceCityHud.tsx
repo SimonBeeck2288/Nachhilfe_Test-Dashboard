@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Compass, ShieldCheck, Sparkles, UserCheck, Vault, ZapOff } from 'lucide-react';
+import { ArrowLeft, Bot, Compass, ShieldCheck, Sparkles, UserCheck, Vault, ZapOff } from 'lucide-react';
 import { getNextRespectRank, getRespectRank } from '../../pythagoras/viceCityData';
 import { getWeeklyEarnedMinutes } from '../../pythagoras/viceCityEngine';
 import type { ViceCityGameState } from '../../pythagoras/viceCityTypes';
@@ -12,6 +12,7 @@ interface ViceCityHudProps {
   onToggleCalmFx: () => void;
   onStartFastTrack: () => void;
   onOpenCoachDrawer: () => void;
+  onOpenKiCoachChat: () => void;
 }
 
 export const ViceCityHud: React.FC<ViceCityHudProps> = ({
@@ -21,6 +22,7 @@ export const ViceCityHud: React.FC<ViceCityHudProps> = ({
   onToggleCalmFx,
   onStartFastTrack,
   onOpenCoachDrawer,
+  onOpenKiCoachChat,
 }) => {
   const rank = getRespectRank(gameState.respectXp);
   const nextRank = getNextRespectRank(gameState.respectXp);
@@ -153,6 +155,26 @@ export const ViceCityHud: React.FC<ViceCityHudProps> = ({
 
       {/* Right: Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={onOpenKiCoachChat}
+          data-testid="hud-ki-coach-btn"
+          className="vice-btn-ghost"
+          style={{
+            padding: '0.45rem 0.75rem',
+            fontSize: '0.8rem',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            borderColor: 'rgba(129, 140, 248, 0.5)',
+            color: '#C7D2FE',
+          }}
+          title="Direkten In-Game KI-Coach Chat öffnen"
+        >
+          <Bot size={14} color="#818CF8" />
+          KI-Coach
+        </button>
+
         <button
           type="button"
           onClick={onStartFastTrack}
