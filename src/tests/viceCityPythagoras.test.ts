@@ -25,6 +25,8 @@ import {
   generateMissionRunQuestions,
   getCampaignStats,
   getMissionTier,
+  getNextPendingBossDistrictId,
+  getNextRecommendedAction,
   getNextRecommendedStepId,
   getWeeklyCurveMultiplier,
   getWeeklyEarnedMinutes,
@@ -383,5 +385,156 @@ describe('Vice City: In-Game Gemini KI-Coach Client', () => {
     ).rejects.toThrow('abgelehnt');
 
     saveGeminiApiKey('');
+  });
+});
+
+describe('Vice City: Update-safe Campaign Progression & Legacy Saves', () => {
+  it('continues forward after the furthest cleared mission instead of resetting to newly inserted earlier steps', () => {
+    const base = createInitialViceCityState('legacy-student', 'Max');
+    const now = '2026-12-01T12:00:00.000Z';
+
+    // Pre-update player cleared py-01..py-06, missing newly inserted vc-mix-1 and Coral Keys
+    const clearedPreUpdate: ViceCityGameState['clearedMissions'] = {};
+    for (const id of ['py-01', 'py-02', 'py-03', 'py-04', 'py-05', 'py-06']) {
+      clearedPreUpdate[id] = {
+        stepId: id,
+        bestScore: 4,
+        cleanSweepClaimed: true,
+        attempts: 1,
+        clearedAt: now,
+      };
+    }
+
+    const legacyState: ViceCityGameState = {
+      ...base,
+      clearedMissions: clearedPreUpdate,
+      missionTiers: {},
+    };
+
+    expect(getNextRecommendedStepId(legacyState)).toBe('py-07');
+
+    // Player with py-01..py-04 cleared (missing vc-mix-1) advances to py-05
+    const midOceanState: ViceCityGameState = {
+      ...base,
+      clearedMissions: {
+        'py-01': clearedPreUpdate['py-01'],
+        'py-02': clearedPreUpdate['py-02'],
+        'py-03': clearedPreUpdate['py-03'],
+        'py-04': clearedPreUpdate['py-04'],
+      },
+    };
+    expect(getNextRecommendedStepId(midOceanState)).toBe('py-05');
+
+    // Once the final mission py-26 is cleared, wraps around to earlier uncleared missions
+    const finishedTailState: ViceCityGameState = {
+      ...legacyState,
+      clearedMissions: {
+        ...clearedPreUpdate,
+        'py-26': {
+          stepId: 'py-26',
+          bestScore: 4,
+          cleanSweepClaimed: false,
+          attempts: 1,
+          clearedAt: now,
+        },
+      },
+    };
+    expect(getNextRecommendedStepId(finishedTailState)).toBe('vc-mix-1');
+  });
+
+  it('keeps conquered district bosses unlocked when new missions are added to that district', () => {
+    const base = createInitialViceCityState('legacy-boss', 'Max');
+    const now = '2026-12-01T12:00:00.000Z';
+
+    const stateWithConqueredBoss: ViceCityGameState = {
+      ...base,
+      clearedMissions: {
+        'py-01': { stepId: 'py-01', bestScore: 4, cleanSweepClaimed: true, attempts: 1, clearedAt: now },
+        'py-02': { stepId: 'py-02', bestScore: 4, cleanSweepClaimed: true, attempts: 1, clearedAt: now },
+        'py-03': { stepId: 'py-03', bestScore: 4, cleanSweepClaimed: true, attempts: 1, clearedAt: now },
+        'py-04': { stepId: 'py-04', bestScore: 4, cleanSweepClaimed: true, attempts: 1, clearedAt: now },
+        'py-05': { stepId: 'py-05', bestScore: 4, cleanSweepClaimed: true, attempts: 1, clearedAt: now },
+      },
+      clearedBosses: {
+        py_grundlagen: {
+          districtId: 'py_grundlagen',
+          bestScore: 5,
+          attempts: 1,
+          clearedAt: now,
+        },
+      },
+    };
+
+    expect(isDistrictBossUnlocked(stateWithConqueredBoss, 'py_grundlagen')).toBe(true);
+  });
+
+  it('defaults legacy cleared missions without missionTiers entry to tier 2', () => {
+    const base = createInitialViceCityState('legacy-tier', 'Max');
+    const now = '2026-12-01T12:00:00.000Z';
+
+    const legacyState: ViceCityGameState = {
+      ...base,
+      clearedMissions: {
+        'py-01': { stepId: 'py-01', bestScore: 4, cleanSweepClaimed: true, fastTracked: false, attempts: 1, clearedAt: now },
+        'py-02': { stepId: 'py-02', bestScore: 4, cleanSweepClaimed: false, fastTracked: true, attempts: 0, clearedAt: now },
+      },
+      missionTiers: {},
+    };
+
+    expect(getMissionTier(legacyState, 'py-01')).toBe(2);
+    expect(getMissionTier(legacyState, 'py-02')).toBe(1);
+    expect(getMissionTier(legacyState, 'py-03')).toBe(1);
+  });
+
+  it('recommends unlocked district bosses before moving to the next district', () => {
+    const monday = new Date('2026-12-07T12:00:00.000Z');
+    let state = createInitialViceCityState('boss-flow', 'Max');
+    const firstDistrict = VICE_DISTRICTS[0];
+    const secondDistrict = VICE_DISTRICTS[1];
+
+    // Before all missions in the district are cleared, recommends the next mission
+    expect(getNextPendingBossDistrictId(state)).toBeNull();
+    expect(getNextRecommendedAction(state)).toEqual({
+      kind: 'mission',
+      stepId: firstDistrict.stepIds[0],
+    });
+
+    // Clear all missions in district 1 via normal runs
+    for (const stepId of firstDistrict.stepIds) {
+      state = evaluateMissionRun(state, stepId, 4, 4, 4, 120, monday).updatedState;
+    }
+
+    // Now the district boss should take priority over district 2's first mission
+    expect(isDistrictBossUnlocked(state, firstDistrict.id)).toBe(true);
+    expect(getNextPendingBossDistrictId(state)).toBe(firstDistrict.id);
+    expect(getNextRecommendedAction(state)).toEqual({
+      kind: 'boss',
+      districtId: firstDistrict.id,
+    });
+
+    // After conquering the boss, progression advances to district 2's first mission
+    state = evaluateBossRun(state, firstDistrict.id, 5, 5, 240, monday).updatedState;
+    expect(getNextPendingBossDistrictId(state)).toBeNull();
+    expect(getNextRecommendedAction(state)).toEqual({
+      kind: 'mission',
+      stepId: secondDistrict.stepIds[0],
+    });
+  });
+
+  it('does not force fast-tracked-only district bosses ahead of the current mission', () => {
+    const monday = new Date('2026-12-07T12:00:00.000Z');
+    const firstDistrict = VICE_DISTRICTS[0];
+    const secondDistrict = VICE_DISTRICTS[1];
+    let state = createInitialViceCityState('boss-fasttrack', 'Max');
+
+    state = applyFastTrackCalibration(state, firstDistrict.stepIds, monday).updatedState;
+
+    // Boss is unlocked manually, but should not interrupt the flow ahead of the next mission
+    expect(isDistrictBossUnlocked(state, firstDistrict.id)).toBe(true);
+    expect(getNextPendingBossDistrictId(state)).toBeNull();
+    expect(getNextRecommendedAction(state)).toEqual({
+      kind: 'mission',
+      stepId: secondDistrict.stepIds[0],
+    });
   });
 });

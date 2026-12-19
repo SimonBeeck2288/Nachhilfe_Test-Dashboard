@@ -9,6 +9,7 @@ import type {
   BossRunOutcome,
   MissionRunOutcome,
   MissionTier,
+  NextRecommendedAction,
   VaultTransaction,
   VaultTransactionType,
   ViceCityGameState,
@@ -116,6 +117,10 @@ export function getMissionTier(state: ViceCityGameState, stepId: string): Missio
   const stored = state.missionTiers?.[stepId];
   if (stored === 1 || stored === 2 || stored === 3 || stored === 4) {
     return stored;
+  }
+  const cleared = state.clearedMissions[stepId];
+  if (cleared && !cleared.fastTracked && cleared.attempts > 0) {
+    return 2;
   }
   return 1;
 }
@@ -521,16 +526,69 @@ export function coachToggleMissionCleared(
 }
 
 export function isDistrictBossUnlocked(state: ViceCityGameState, districtId: ViceDistrictId): boolean {
+  if (state.clearedBosses[districtId]) return true;
   const district = getDistrictById(districtId);
   return district.stepIds.every((id) => Boolean(state.clearedMissions[id]));
 }
 
+/**
+ * Returns the first unlocked, unconquered district boss that the player earned through normal play
+ * (at least one mission in the district cleared without fast-tracking).
+ * Falls back to any unconquered district boss once all missions in the campaign are cleared.
+ */
+export function getNextPendingBossDistrictId(state: ViceCityGameState): ViceDistrictId | null {
+  for (const district of VICE_DISTRICTS) {
+    if (
+      isDistrictBossUnlocked(state, district.id) &&
+      !state.clearedBosses[district.id] &&
+      district.stepIds.some((id) => Boolean(state.clearedMissions[id] && !state.clearedMissions[id].fastTracked))
+    ) {
+      return district.id;
+    }
+  }
+
+  const allMissionsCleared = ALL_VICE_STEP_IDS.every((id) => Boolean(state.clearedMissions[id]));
+  if (allMissionsCleared) {
+    for (const district of VICE_DISTRICTS) {
+      if (!state.clearedBosses[district.id]) {
+        return district.id;
+      }
+    }
+  }
+
+  return null;
+}
+
+export function getNextRecommendedAction(state: ViceCityGameState): NextRecommendedAction {
+  const pendingBossId = getNextPendingBossDistrictId(state);
+  if (pendingBossId) {
+    return { kind: 'boss', districtId: pendingBossId };
+  }
+  return { kind: 'mission', stepId: getNextRecommendedStepId(state) };
+}
+
 export function getNextRecommendedStepId(state: ViceCityGameState): string {
-  for (const id of ALL_VICE_STEP_IDS) {
+  let furthestClearedIdx = -1;
+  for (let i = 0; i < ALL_VICE_STEP_IDS.length; i++) {
+    if (state.clearedMissions[ALL_VICE_STEP_IDS[i]]) {
+      furthestClearedIdx = i;
+    }
+  }
+
+  for (let i = furthestClearedIdx + 1; i < ALL_VICE_STEP_IDS.length; i++) {
+    const id = ALL_VICE_STEP_IDS[i];
     if (!state.clearedMissions[id]) {
       return id;
     }
   }
+
+  for (let i = 0; i < furthestClearedIdx; i++) {
+    const id = ALL_VICE_STEP_IDS[i];
+    if (!state.clearedMissions[id]) {
+      return id;
+    }
+  }
+
   return ALL_VICE_STEP_IDS[ALL_VICE_STEP_IDS.length - 1] ?? 'py-26';
 }
 

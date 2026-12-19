@@ -10,6 +10,7 @@ import {
   applyWeeklyCurve,
   getCampaignStats,
   getMissionTier,
+  getNextRecommendedAction,
   getNextRecommendedStepId,
   getWeeklyEarnedMinutes,
   isDistrictBossUnlocked,
@@ -33,6 +34,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
   onStartMission,
   onStartBoss,
 }) => {
+  const recommendedAction = getNextRecommendedAction(gameState);
   const recommendedStepId = getNextRecommendedStepId(gameState);
   const recommendedTitle = getMissionTitle(recommendedStepId);
   const recommendedTier = getMissionTier(gameState, recommendedStepId);
@@ -48,9 +50,15 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
     ? applyWeeklyCurve(5, weeklyEarned)
     : applyWeeklyCurve(selectedDistrict.bossBaseMinutes, weeklyEarned);
 
+  const heroBossDistrict =
+    recommendedAction.kind === 'boss' ? getDistrictById(recommendedAction.districtId) : null;
+  const heroBossRewardPreview = heroBossDistrict
+    ? applyWeeklyCurve(heroBossDistrict.bossBaseMinutes, weeklyEarned)
+    : 0;
+
   const stats = getCampaignStats(gameState);
 
-  // Keyboard Enter on board immediately launches the next recommended mission
+  // Keyboard Enter on board immediately launches the next recommended action (boss or mission)
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -59,16 +67,178 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
       }
       if (e.key === 'Enter') {
         e.preventDefault();
-        onStartMission(recommendedStepId);
+        if (recommendedAction.kind === 'boss') {
+          onStartBoss(recommendedAction.districtId);
+        } else {
+          onStartMission(recommendedAction.stepId);
+        }
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onStartMission, recommendedStepId]);
+  }, [onStartBoss, onStartMission, recommendedAction]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* HERO: NEXT MISSION */}
+      {/* HERO: NEXT BOSS OR NEXT MISSION */}
+      {heroBossDistrict ? (
+        <section
+          className="vice-hero-card"
+          style={{
+            overflow: 'hidden',
+            border: '1.5px solid rgba(255, 46, 147, 0.72)',
+          }}
+        >
+          <div
+            className="vice-art-banner"
+            style={{
+              height: 155,
+              borderRadius: '18px 18px 0 0',
+              border: 'none',
+              borderBottom: '1px solid rgba(255, 46, 147, 0.45)',
+            }}
+          >
+            <img
+              src={heroBossDistrict.imagePath}
+              alt={heroBossDistrict.name}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background:
+                  'linear-gradient(180deg, rgba(25,6,22,0.28) 0%, rgba(18,10,34,0.82) 70%, rgba(14,16,38,0.98) 100%)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                padding: '0.9rem 1.5rem',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 900, letterSpacing: '0.08em', color: '#FF7AC6' }}>
+                BEZIRKS-BOSS FREIGESCHALTET · OPERATION 90°
+              </div>
+              <div style={{ fontSize: '0.92rem', color: '#E2E8F0', maxWidth: 720, marginTop: '0.2rem' }}>
+                {heroBossDistrict.storyHook}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '1.25rem 1.5rem 1.4rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '1rem',
+            }}
+          >
+            <div style={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 900,
+                    letterSpacing: '0.07em',
+                    color: '#06121E',
+                    backgroundColor: heroBossDistrict.accentColor,
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '999px',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  BEZIRK {heroBossDistrict.order}: {heroBossDistrict.name}
+                </span>
+                <span
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 900,
+                    color: '#FF7AC6',
+                    backgroundColor: 'rgba(255, 46, 147, 0.2)',
+                    border: '1px solid rgba(255, 46, 147, 0.55)',
+                    padding: '0.18rem 0.6rem',
+                    borderRadius: '999px',
+                  }}
+                >
+                  BEZIRKS-BOSS · 5 MIX-AUFGABEN
+                </span>
+                <span
+                  style={{
+                    fontSize: '0.76rem',
+                    fontWeight: 800,
+                    color: '#FFB800',
+                    backgroundColor: 'rgba(255, 184, 0, 0.14)',
+                    border: '1px solid rgba(255, 184, 0, 0.45)',
+                    padding: '0.18rem 0.6rem',
+                    borderRadius: '999px',
+                  }}
+                >
+                  LOOT: +{heroBossRewardPreview} MIN GTA 6
+                </span>
+              </div>
+
+              <h1 style={{ margin: '0.15rem 0 0', fontSize: '1.5rem', fontWeight: 900, color: '#FFFFFF' }}>
+                {heroBossDistrict.bossName}
+                <span style={{ color: '#94A3B8', fontWeight: 600, fontSize: '0.95rem', marginLeft: '0.6rem' }}>
+                  ({heroBossDistrict.bossSubtitle})
+                </span>
+              </h1>
+
+              <div className="vice-comms-box">
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 900,
+                    padding: '0.16rem 0.48rem',
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(255, 46, 147, 0.2)',
+                    color: '#FF7AC6',
+                    flexShrink: 0,
+                  }}
+                >
+                  BOSS
+                </span>
+                <span style={{ color: '#E2E8F0', fontSize: '0.9rem', lineHeight: 1.4 }}>
+                  {heroBossDistrict.bossStoryIntro}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.45rem' }}>
+              <button
+                type="button"
+                data-testid="start-next-boss-btn"
+                onClick={() => onStartBoss(heroBossDistrict.id)}
+                className="vice-btn-primary"
+                style={{
+                  padding: '0.9rem 1.55rem',
+                  fontSize: '1rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.55rem',
+                }}
+              >
+                <ShieldAlert size={18} />
+                BOSS STARTEN
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                    padding: '0.15rem 0.45rem',
+                    borderRadius: '6px',
+                  }}
+                >
+                  Enter ↵
+                </span>
+              </button>
+              <div style={{ fontSize: '0.76rem', color: '#94A3B8' }}>
+                Kampagne: <strong style={{ color: '#00E676' }}>{stats.clearedMissionsCount}/{stats.totalMissionsCount}</strong> Missionen ·{' '}
+                <strong style={{ color: '#FFB800' }}>{stats.clearedBossesCount}/{stats.totalBossesCount}</strong> Bosse
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="vice-hero-card" style={{ overflow: 'hidden' }}>
         <div
           className="vice-art-banner"
@@ -209,6 +379,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* 7-DISTRICT MAP STRIP */}
       <section aria-label="Vice City Bezirke" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -239,9 +410,11 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
                   backgroundColor: isSelected ? 'rgba(26, 30, 66, 0.96)' : 'rgba(15, 17, 38, 0.82)',
                   border: isSelected
                     ? `2px solid ${district.accentColor}`
-                    : isConquered
-                      ? '1px solid rgba(0, 230, 118, 0.45)'
-                      : '1px solid rgba(148, 163, 184, 0.2)',
+                    : allMissionsDone && !isConquered
+                      ? '1.5px solid rgba(255, 46, 147, 0.75)'
+                      : isConquered
+                        ? '1px solid rgba(0, 230, 118, 0.45)'
+                        : '1px solid rgba(148, 163, 184, 0.2)',
                   color: '#F8FAFC',
                   cursor: 'pointer',
                   display: 'flex',
@@ -270,7 +443,25 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
                     {isConquered ? (
                       <Trophy size={13} color="#FFB800" />
                     ) : allMissionsDone ? (
-                      <Flame size={13} color="#FF2E93" />
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.2rem',
+                          fontSize: '0.62rem',
+                          fontWeight: 900,
+                          letterSpacing: '0.04em',
+                          color: '#FF7AC6',
+                          backgroundColor: 'rgba(255, 46, 147, 0.2)',
+                          border: '1px solid rgba(255, 46, 147, 0.55)',
+                          padding: '0.08rem 0.35rem',
+                          borderRadius: '999px',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <Flame size={11} color="#FF2E93" />
+                        BOSS BEREIT
+                      </span>
                     ) : (
                       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#94A3B8' }}>
                         {clearedInDistrict}/{totalInDistrict}

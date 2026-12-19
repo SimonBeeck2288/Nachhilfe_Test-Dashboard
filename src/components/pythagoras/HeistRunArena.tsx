@@ -19,8 +19,12 @@ import { isMicroAnswerCorrect } from '../../microsteps/engine';
 import type { MicroQuestion } from '../../microsteps/types';
 import { getDistrictById, getDistrictForStep, getViceMissionMeta } from '../../pythagoras/viceCityData';
 import {
+  applyWeeklyCurve,
   BOSS_PASS_THRESHOLD,
   clampQuestionSeconds,
+  getNextPendingBossDistrictId,
+  getWeeklyEarnedMinutes,
+  isDistrictBossUnlocked,
   MISSION_PASS_THRESHOLD,
 } from '../../pythagoras/viceCityEngine';
 import { getMissionTitle, TIER_LABELS } from '../../pythagoras/viceCityTiers';
@@ -66,6 +70,7 @@ export interface HeistRunProps {
   onBackToBoard: () => void;
   onRetry: () => void;
   onContinueNext: () => void;
+  onStartBoss?: (districtId: ViceDistrictId) => void;
 }
 
 const RESPECTFUL_CORRECT_LINES = ['Sitzt.', 'Sauber.', 'Treffer.', 'Läuft.', 'Exakt.'];
@@ -84,6 +89,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
   onBackToBoard,
   onRetry,
   onContinueNext,
+  onStartBoss,
 }) => {
   const district = getDistrictById(districtId);
   const currentStepId = useMemo(
@@ -232,6 +238,24 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
       : bossResult?.updatedState.vaultMinutes ?? 0;
     const isStagnating = Boolean(missionResult?.isStagnating);
 
+    const pendingBossDistrictId: ViceDistrictId | null =
+      mode === 'mission' && passed && missionResult
+        ? isDistrictBossUnlocked(missionResult.updatedState, districtId) &&
+          !missionResult.updatedState.clearedBosses[districtId]
+          ? districtId
+          : getNextPendingBossDistrictId(missionResult.updatedState)
+        : null;
+    const pendingBossDistrict = pendingBossDistrictId
+      ? getDistrictById(pendingBossDistrictId)
+      : null;
+    const pendingBossRewardPreview =
+      pendingBossDistrict && missionResult
+        ? applyWeeklyCurve(
+            pendingBossDistrict.bossBaseMinutes,
+            getWeeklyEarnedMinutes(missionResult.updatedState)
+          )
+        : 0;
+
     const activeMeta = getViceMissionMeta(currentStepId);
     const storyBeat =
       mode === 'boss'
@@ -362,6 +386,68 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Unlocked District Boss Banner */}
+        {pendingBossDistrict && (
+          <div
+            data-testid="boss-unlocked-banner"
+            style={{
+              padding: '1rem 1.2rem',
+              borderRadius: '16px',
+              background:
+                'linear-gradient(135deg, rgba(255, 46, 147, 0.22) 0%, rgba(255, 184, 0, 0.16) 100%)',
+              border: '1.5px solid rgba(255, 46, 147, 0.72)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.85rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 280px' }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '12px',
+                  backgroundColor: 'rgba(255, 46, 147, 0.24)',
+                  border: '1px solid rgba(255, 46, 147, 0.55)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <ShieldAlert size={22} color="#FF2E93" />
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 900, color: '#FF7AC6', letterSpacing: '0.06em' }}>
+                    BEZIRKS-BOSS FREIGESCHALTET!
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      color: '#FFB800',
+                      backgroundColor: 'rgba(255, 184, 0, 0.18)',
+                      padding: '0.1rem 0.5rem',
+                      borderRadius: '999px',
+                    }}
+                  >
+                    +{pendingBossRewardPreview} MIN GTA 6
+                  </span>
+                </div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#FFFFFF', marginTop: '0.12rem' }}>
+                  {pendingBossDistrict.bossName}
+                </div>
+                <div style={{ fontSize: '0.84rem', color: '#E2E8F0' }}>
+                  {pendingBossDistrict.bossSubtitle}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Stagnation KI-Coach Banner (prominent on >= 2 consecutive fails, compact otherwise if missed > 0) */}
         {(isStagnating || missed.length > 0) && (
@@ -506,21 +592,40 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           </button>
 
           {passed && (
-            <button
-              type="button"
-              onClick={onContinueNext}
-              className="vice-btn-primary"
-              style={{
-                padding: '0.75rem 1.35rem',
-                fontSize: '0.95rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-              }}
-            >
-              Weiter zur nächsten Mission
-              <ArrowRight size={17} />
-            </button>
+            pendingBossDistrictId && pendingBossDistrict ? (
+              <button
+                type="button"
+                data-testid="start-unlocked-boss-btn"
+                onClick={() => (onStartBoss ? onStartBoss(pendingBossDistrictId) : onContinueNext())}
+                className="vice-btn-primary"
+                style={{
+                  padding: '0.75rem 1.35rem',
+                  fontSize: '0.95rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                }}
+              >
+                <ShieldAlert size={17} />
+                Boss starten: {pendingBossDistrict.bossName}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onContinueNext}
+                className="vice-btn-primary"
+                style={{
+                  padding: '0.75rem 1.35rem',
+                  fontSize: '0.95rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                }}
+              >
+                Weiter zur nächsten Mission
+                <ArrowRight size={17} />
+              </button>
+            )
           )}
         </div>
       </section>

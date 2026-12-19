@@ -23,6 +23,7 @@ import {
   generateDistrictBossQuestions,
   generateMissionRunQuestions,
   getMissionTier,
+  getNextRecommendedAction,
   getNextRecommendedStepId,
   redeemVaultMinutes,
 } from '../pythagoras/viceCityEngine';
@@ -32,7 +33,12 @@ import {
   saveViceCityState,
   syncClearedStepsToMicroProgress,
 } from '../pythagoras/viceCityStorage';
-import type { MissionTier, ViceCityGameState, ViceDistrictId } from '../pythagoras/viceCityTypes';
+import type {
+  MissionTier,
+  NextRecommendedAction,
+  ViceCityGameState,
+  ViceDistrictId,
+} from '../pythagoras/viceCityTypes';
 import { ViceCityHud } from '../components/pythagoras/ViceCityHud';
 import { DistrictMissionBoard } from '../components/pythagoras/DistrictMissionBoard';
 import { HeistRunArena } from '../components/pythagoras/HeistRunArena';
@@ -49,6 +55,10 @@ type ViceView =
   | { kind: 'boss'; districtId: ViceDistrictId; tier: MissionTier; questions: MicroQuestion[]; runKey: number }
   | { kind: 'calibration'; placement: PlacementState; questionStartMs: number; bonusAwarded?: number };
 
+function getDistrictIdForAction(action: NextRecommendedAction): ViceDistrictId {
+  return action.kind === 'boss' ? action.districtId : getDistrictForStep(action.stepId).id;
+}
+
 const ViceCityPythagorasPage: React.FC = () => {
   const { state, currentStudent, setAccessibilitySettings } = useTestSession();
 
@@ -60,7 +70,9 @@ const ViceCityPythagorasPage: React.FC = () => {
     loadViceCityState(activeStudentId, activeStudentName, defaultCalmFx)
   );
   const [selectedDistrictId, setSelectedDistrictId] = useState<ViceDistrictId>(() =>
-    getDistrictForStep(getNextRecommendedStepId(loadViceCityState(activeStudentId, activeStudentName, defaultCalmFx))).id
+    getDistrictIdForAction(
+      getNextRecommendedAction(loadViceCityState(activeStudentId, activeStudentName, defaultCalmFx))
+    )
   );
   const [view, setView] = useState<ViceView>({ kind: 'board' });
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
@@ -71,7 +83,7 @@ const ViceCityPythagorasPage: React.FC = () => {
   useEffect(() => {
     const loaded = loadViceCityState(activeStudentId, activeStudentName, defaultCalmFx);
     setGameState(loaded);
-    setSelectedDistrictId(getDistrictForStep(getNextRecommendedStepId(loaded)).id);
+    setSelectedDistrictId(getDistrictIdForAction(getNextRecommendedAction(loaded)));
     setView({ kind: 'board' });
   }, [activeStudentId, activeStudentName, defaultCalmFx]);
 
@@ -104,6 +116,7 @@ const ViceCityPythagorasPage: React.FC = () => {
     (districtId: ViceDistrictId) => {
       const seed = (gameState.clearedBosses[districtId]?.attempts ?? 0) * 5 + (Date.now() % 13);
       const questions = generateDistrictBossQuestions(districtId, seed, 2);
+      setSelectedDistrictId(districtId);
       setView({ kind: 'boss', districtId, tier: 2, questions, runKey: Date.now() });
     },
     [gameState.clearedBosses]
@@ -287,7 +300,13 @@ const ViceCityPythagorasPage: React.FC = () => {
             onCompleteMission={handleCompleteMission}
             onCompleteBoss={handleCompleteBoss}
             onBreakdownCracked={handleBreakdownCracked}
-            onBackToBoard={() => setView({ kind: 'board' })}
+            onStartBoss={handleStartBoss}
+            onBackToBoard={() => {
+              if (view.kind === 'boss') {
+                setSelectedDistrictId(getDistrictIdForAction(getNextRecommendedAction(gameState)));
+              }
+              setView({ kind: 'board' });
+            }}
             onRetry={() => {
               if (view.kind === 'mission') {
                 handleStartMission(view.stepId);
@@ -296,8 +315,12 @@ const ViceCityPythagorasPage: React.FC = () => {
               }
             }}
             onContinueNext={() => {
-              const nextId = getNextRecommendedStepId(gameState);
-              handleStartMission(nextId);
+              const nextAction = getNextRecommendedAction(gameState);
+              if (nextAction.kind === 'boss') {
+                handleStartBoss(nextAction.districtId);
+              } else {
+                handleStartMission(nextAction.stepId);
+              }
             }}
           />
         )}

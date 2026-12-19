@@ -655,6 +655,7 @@ export const DEV_FEATURE_TEST_CASES: FeatureTestCase[] = [
       { id: 'AC-VC-02', text: 'Effort-based diminishing weekly curve pays first clears, clean sweeps, replays, and effort retries fairly.', completed: false },
       { id: 'AC-VC-03', text: 'Calm-FX toggle disables neon glows and animations immediately and persists per student.', completed: false },
       { id: 'AC-VC-04', text: 'Coach Vault Drawer supports minute redemption, weekly budget tracking, and manual mission overrides.', completed: false },
+      { id: 'AC-VC-05', text: 'Unlocking a District Boss surfaces it in the post-mission result screen, Hero Card (Enter), and District Strip (BOSS BEREIT).', completed: false },
     ],
     status: 'untested',
   },

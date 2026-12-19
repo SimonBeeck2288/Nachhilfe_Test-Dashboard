@@ -165,3 +165,7 @@ export interface BossRunOutcome {
   activeMinutesCounted: number;
   updatedState: ViceCityGameState;
 }
+
+export type NextRecommendedAction =
+  | { kind: 'boss'; districtId: ViceDistrictId }
+  | { kind: 'mission'; stepId: string };
