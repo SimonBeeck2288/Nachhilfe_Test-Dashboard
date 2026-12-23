@@ -659,6 +659,51 @@ export const DEV_FEATURE_TEST_CASES: FeatureTestCase[] = [
     ],
     status: 'untested',
   },
+  {
+    id: 'FT-VICEBOSS-01',
+    title: 'Vice City: High-Risk High-Reward Boss-Heist & Heist-Prep Equipment',
+    description:
+      'Mandatory wager (10%-50% of district earnings, capped by vault) and earnable one-time equipment via inline Heist-Prep challenges (Crew Hint 2/2, Calculator 3/3, Error Shield 3/4, 0 Min cost, repeatable) before every 6-question District Boss, linear payout (-100% to +100% doubled, break-even at 3/6, conquer at 4/6), immediate wager deduction with abort warning, and up to 50% loss recovery via Safe-Cracker.',
+    date: '2026-12-20',
+    version: 'v1.8',
+    category: 'gamification',
+    targetRoute: '/pythagoras',
+    targetComponent: 'BossLoadoutScreen',
+    statePreset: {
+      studentProfile: {
+        name: 'Test Boss Heist Spieler',
+      },
+    },
+    interactiveSteps: [
+      {
+        stepNumber: 1,
+        instruction: 'Complete a district (or unlock a boss) on /pythagoras and click "Boss starten".',
+        expectedObservation: 'BossLoadoutScreen opens with district earned minutes, wager slider (10%-50%), live 0/6 · 3/6 · 6/6 payout preview, and 3 earnable Heist-Prep equipment cards.',
+      },
+      {
+        stepNumber: 2,
+        instruction: 'Click "Prep starten" on Einmal-Taschenrechner (3/3) and pass the challenge, then set a wager and click "BOSS-HEIST STARTEN".',
+        expectedObservation: 'Item unlocks at 0 Min cost, persists until boss start, is consumed when starting the boss, and only the wager is deducted from the vault.',
+      },
+      {
+        stepNumber: 3,
+        instruction: 'Test the one-time calculator on one question, trigger the Error Shield with one wrong answer (if earned), and click "Abbrechen".',
+        expectedObservation: 'Calculator activates for that question only; Error Shield absorbs the first wrong answer without penalty; Abbrechen shows the forfeiture warning banner.',
+      },
+      {
+        stepNumber: 4,
+        instruction: 'Finish the boss with < 3/6 correct and crack missed tasks in the Safe-Cracker breakdown.',
+        expectedObservation: 'Result screen shows net loss and returns up to 50% of lost minutes evenly across cracked Safe-Cracker tasks.',
+      },
+    ],
+    acceptanceCriteria: [
+      { id: 'AC-VCB-01', text: 'Wager bounds enforce 10%-50% of district earned minutes, capped by vault (0 Min fallback if vault is empty).', completed: false },
+      { id: 'AC-VCB-02', text: 'Boss payout is strictly linear across 6 questions: 0/6 = -100%, 3/6 = ±0%, 6/6 = +100% (doubled), conquering at >= 4/6.', completed: false },
+      { id: 'AC-VCB-03', text: 'One-time equipment (Crew Hint 2/2, Calculator 3/3, Error Shield 3/4) is earned via repeatable Heist-Prep tasks at 0 Min cost and consumed by that single boss run.', completed: false },
+      { id: 'AC-VCB-04', text: 'Safe-Cracker post-boss breakdown recovers at most 50% of lost boss minutes without weekly-curve reduction.', completed: false },
+    ],
+    status: 'untested',
+  },
 ];
 
 export function getFeatureTestCaseById(id: string): FeatureTestCase | undefined {

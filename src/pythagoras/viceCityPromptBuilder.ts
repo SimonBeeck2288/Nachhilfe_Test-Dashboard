@@ -1,7 +1,7 @@
 import { TIER_LABELS } from './viceCityTiers';
 import type { MissionTier } from './viceCityTypes';
 
-export const GEMINI_APP_URL = 'https://gemini.google.com/app';
+export const GEMINI_APP_URL = 'https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe';
 
 export interface StagnationPromptParams {
   studentName: string;

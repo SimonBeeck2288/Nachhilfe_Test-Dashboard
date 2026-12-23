@@ -57,9 +57,29 @@ export type VaultTransactionType =
   | 'breakdown_bonus'
   | 'boss_clear'
   | 'boss_replay'
+  | 'boss_wager'
+  | 'boss_equipment'
+  | 'boss_recovery'
   | 'calibration'
   | 'redeem'
   | 'coach_adjust';
+
+export type BossEquipmentId = 'one_time_calculator' | 'crew_hint' | 'error_shield';
+
+export interface BossEquipmentItem {
+  id: BossEquipmentId;
+  name: string;
+  description: string;
+  prepQuestionCount: number;
+  prepPassThreshold: number;
+}
+
+export interface BossWagerBounds {
+  districtEarnedMinutes: number;
+  availableVaultMinutes: number;
+  minWager: number;
+  maxWager: number;
+}
 
 export interface VaultTransaction {
   id: string;
@@ -105,6 +125,8 @@ export interface ViceCityGameState {
   bestCombo: number;
   clearedMissions: Record<string, MissionClearRecord>;
   clearedBosses: Record<string, BossClearRecord>;
+  districtEarnedMinutes: Record<string, number>;
+  preparedBossEquipment: Record<string, BossEquipmentId[]>;
   missionTiers: Record<string, MissionTier>;
   consecutiveFailsByStep: Record<string, number>;
   recentMistakes: RecentMistakeRecord[];
@@ -160,6 +182,11 @@ export interface BossRunOutcome {
   passed: boolean;
   isFirstClear: boolean;
   earnedMinutes: number;
+  wagerMinutes: number;
+  returnedMinutes: number;
+  netMinutesDelta: number;
+  lostMinutes: number;
+  maxRecoverableMinutes: number;
   respectEarned: number;
   weeklyMultiplier: number;
   activeMinutesCounted: number;

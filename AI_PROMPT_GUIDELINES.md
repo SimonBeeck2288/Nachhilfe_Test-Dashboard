@@ -3,7 +3,7 @@
 ## Executive Summary
 NachhilfeTest integrates a **Zero-Running-Cost AI Prompt Engine** that empowers tutors and students with tailored, context-aware AI assistance without requiring external server infrastructure, subscription fees, or API token management.
 
-By compiling student personalities, empirical test analytics, and task context entirely on the client side, NachhilfeTest formats structured prompts optimized for custom AI Gems—specifically the dedicated **NachhilfeTest Gemini Gem** (`https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing`).
+By compiling student personalities, empirical test analytics, and task context entirely on the client side, NachhilfeTest formats structured prompts optimized for custom AI Gems—specifically the dedicated **NachhilfeTest Gemini Gem** (`https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe`).
 
 ---
 
@@ -48,7 +48,7 @@ By compiling student personalities, empirical test analytics, and task context e
 |                                                                                   |
 |            +-------------------------------------------------------+              |
 |            |                 Gemini Gem Workspace                  |              |
-|            |  URL: https://gemini.google.com/gem/1m2yWdldrnt...   |              |
+|            |  URL: https://gemini.google.com/notebook/e1da75f1...   |              |
 |            |                                                       |              |
 |            |  [Ctrl+V -> Submit]                                   |              |
 |            |  Receives full context + role instructions            |              |
@@ -219,7 +219,7 @@ This guarantees that print outputs (PDF / paper) remain clean, single-page diagn
 2. **Select Prompt Mode**: In the modal, switch between **Sokratisch**, **Personalisiert**, or **Übungsaufgaben** using the top tab selector.
 3. **Launch Gemini Sidecar**: Click the blue button **"NachhilfeTest Gem öffnen (Sidecar)"**.
    - The compiled prompt is instantly copied to your clipboard.
-   - A sidecar window opens to `https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing`.
+   - A sidecar window opens to `https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe`.
 4. **Paste & Interact**:
    - Focus the prompt text box in the Gemini window and press `Ctrl+V` (or `Cmd+V`).
    - Press **Enter** to receive instant AI tutoring tailored specifically to the student's profile and current performance!

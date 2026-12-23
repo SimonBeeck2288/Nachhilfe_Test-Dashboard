@@ -15,9 +15,11 @@ import type { MicroQuestion } from '../microsteps/types';
 import { getDistrictForStep, getViceMissionMeta } from '../pythagoras/viceCityData';
 import {
   applyFastTrackCalibration,
+  awardBossRecoveryMinutes,
   awardBreakdownBonus,
   coachAdjustVault,
   coachToggleMissionCleared,
+  commitBossEntry,
   evaluateBossRun,
   evaluateMissionRun,
   generateDistrictBossQuestions,
@@ -25,6 +27,7 @@ import {
   getMissionTier,
   getNextRecommendedAction,
   getNextRecommendedStepId,
+  grantPreparedBossEquipment,
   redeemVaultMinutes,
 } from '../pythagoras/viceCityEngine';
 import {
@@ -34,6 +37,7 @@ import {
   syncClearedStepsToMicroProgress,
 } from '../pythagoras/viceCityStorage';
 import type {
+  BossEquipmentId,
   MissionTier,
   NextRecommendedAction,
   ViceCityGameState,
@@ -41,6 +45,7 @@ import type {
 } from '../pythagoras/viceCityTypes';
 import { ViceCityHud } from '../components/pythagoras/ViceCityHud';
 import { DistrictMissionBoard } from '../components/pythagoras/DistrictMissionBoard';
+import { BossLoadoutScreen } from '../components/pythagoras/BossLoadoutScreen';
 import { HeistRunArena } from '../components/pythagoras/HeistRunArena';
 import { CoachVaultDrawer } from '../components/pythagoras/CoachVaultDrawer';
 import { KiCoachChatModal } from '../components/pythagoras/KiCoachChatModal';
@@ -52,7 +57,16 @@ import '../styles/viceCity.css';
 type ViceView =
   | { kind: 'board' }
   | { kind: 'mission'; stepId: string; districtId: ViceDistrictId; tier: MissionTier; questions: MicroQuestion[]; runKey: number }
-  | { kind: 'boss'; districtId: ViceDistrictId; tier: MissionTier; questions: MicroQuestion[]; runKey: number }
+  | { kind: 'boss_prep'; districtId: ViceDistrictId }
+  | {
+      kind: 'boss';
+      districtId: ViceDistrictId;
+      tier: MissionTier;
+      questions: MicroQuestion[];
+      runKey: number;
+      wagerMinutes: number;
+      purchasedEquipment: BossEquipmentId[];
+    }
   | { kind: 'calibration'; placement: PlacementState; questionStartMs: number; bonusAwarded?: number };
 
 function getDistrictIdForAction(action: NextRecommendedAction): ViceDistrictId {
@@ -112,14 +126,51 @@ const ViceCityPythagorasPage: React.FC = () => {
     [gameState]
   );
 
-  const handleStartBoss = useCallback(
-    (districtId: ViceDistrictId) => {
-      const seed = (gameState.clearedBosses[districtId]?.attempts ?? 0) * 5 + (Date.now() % 13);
+  const handleStartBoss = useCallback((districtId: ViceDistrictId) => {
+    setSelectedDistrictId(districtId);
+    setView({ kind: 'boss_prep', districtId });
+  }, []);
+
+  const handleEarnBossEquipment = useCallback(
+    (districtId: ViceDistrictId, equipmentId: BossEquipmentId) => {
+      const updated = grantPreparedBossEquipment(gameState, districtId, equipmentId);
+      setGameState(saveViceCityState(updated));
+    },
+    [gameState]
+  );
+
+  const handleConfirmBossLoadout = useCallback(
+    (districtId: ViceDistrictId, wagerMinutes: number) => {
+      const committed = commitBossEntry(gameState, districtId, wagerMinutes);
+      const saved = saveViceCityState(committed.updatedState);
+      setGameState(saved);
+      const seed = (saved.clearedBosses[districtId]?.attempts ?? 0) * 6 + (Date.now() % 13);
       const questions = generateDistrictBossQuestions(districtId, seed, 2);
       setSelectedDistrictId(districtId);
-      setView({ kind: 'boss', districtId, tier: 2, questions, runKey: Date.now() });
+      setView({
+        kind: 'boss',
+        districtId,
+        tier: 2,
+        questions,
+        runKey: Date.now(),
+        wagerMinutes: committed.wagerMinutes,
+        purchasedEquipment: committed.purchasedEquipment,
+      });
     },
-    [gameState.clearedBosses]
+    [gameState]
+  );
+
+  const handleBossRecoveryCracked = useCallback(
+    (districtId: ViceDistrictId, minutes: number): number => {
+      const { updatedState, earnedMinutes } = awardBossRecoveryMinutes(
+        gameState,
+        districtId,
+        minutes
+      );
+      setGameState(saveViceCityState(updatedState));
+      return earnedMinutes;
+    },
+    [gameState]
   );
 
   const handleBreakdownCracked = useCallback(
@@ -179,12 +230,20 @@ const ViceCityPythagorasPage: React.FC = () => {
       totalCount: number,
       totalActiveSeconds: number
     ) => {
-      const outcome = evaluateBossRun(gameState, districtId, correctCount, totalCount, totalActiveSeconds);
+      const activeWager = view.kind === 'boss' ? view.wagerMinutes : 0;
+      const outcome = evaluateBossRun(
+        gameState,
+        districtId,
+        correctCount,
+        totalCount,
+        totalActiveSeconds,
+        activeWager
+      );
       const saved = saveViceCityState(outcome.updatedState);
       setGameState(saved);
       return { ...outcome, updatedState: saved };
     },
-    [gameState]
+    [gameState, view]
   );
 
   const handleStartFastTrack = useCallback(() => {
@@ -287,6 +346,16 @@ const ViceCityPythagorasPage: React.FC = () => {
           />
         )}
 
+        {view.kind === 'boss_prep' && (
+          <BossLoadoutScreen
+            gameState={gameState}
+            districtId={view.districtId}
+            onCancel={() => setView({ kind: 'board' })}
+            onEarnEquipment={(eqId) => handleEarnBossEquipment(view.districtId, eqId)}
+            onLaunchBoss={(wager) => handleConfirmBossLoadout(view.districtId, wager)}
+          />
+        )}
+
         {(view.kind === 'mission' || view.kind === 'boss') && (
           <HeistRunArena
             key={view.runKey}
@@ -297,9 +366,12 @@ const ViceCityPythagorasPage: React.FC = () => {
             studentName={activeStudentName}
             questions={view.questions}
             calmFx={gameState.calmFx}
+            wagerMinutes={view.kind === 'boss' ? view.wagerMinutes : 0}
+            purchasedEquipment={view.kind === 'boss' ? view.purchasedEquipment : []}
             onCompleteMission={handleCompleteMission}
             onCompleteBoss={handleCompleteBoss}
             onBreakdownCracked={handleBreakdownCracked}
+            onBossRecoveryCracked={handleBossRecoveryCracked}
             onStartBoss={handleStartBoss}
             onBackToBoard={() => {
               if (view.kind === 'boss') {

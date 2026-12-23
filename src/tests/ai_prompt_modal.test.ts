@@ -248,7 +248,7 @@ describe('AiPromptModal Component Suite', () => {
 
     // 2. Check window.open called with Gemini Gem URL and 480x750 window specs
     expect(mockWindowOpen).toHaveBeenCalledWith(
-      'https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing',
+      'https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe',
       '_blank',
       'width=480,height=750,resizable=yes,scrollbars=yes'
     );

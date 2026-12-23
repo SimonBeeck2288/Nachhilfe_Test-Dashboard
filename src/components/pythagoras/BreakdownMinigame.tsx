@@ -6,15 +6,18 @@ import type { RunQuestionOutcome } from '../../pythagoras/viceCityTypes';
 
 interface BreakdownMinigameProps {
   missedItems: RunQuestionOutcome[];
-  onTaskCracked: (stepId: string) => number;
+  onTaskCracked: (stepId: string, taskIndex: number) => number;
   onAskKiCoach: () => void;
+  recoveryShares?: number[];
+  recoveryCapMinutes?: number;
 }
 
 const SingleTaskCracker: React.FC<{
   item: RunQuestionOutcome;
   onCracked: () => void;
   onAskKiCoach: () => void;
-}> = ({ item, onCracked, onAskKiCoach }) => {
+  crackedBadgeText?: string;
+}> = ({ item, onCracked, onAskKiCoach, crackedBadgeText }) => {
   const breakdown = useMemo(
     () => buildTaskBreakdown(item.question, item.question.stepId),
     [item.question]
@@ -81,7 +84,9 @@ const SingleTaskCracker: React.FC<{
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           {isDone ? <Unlock size={16} color="#00E676" /> : <Lock size={16} color="#00F0FF" />}
           <span style={{ fontSize: '0.74rem', fontWeight: 900, color: isDone ? '#00E676' : '#00F0FF', letterSpacing: '0.05em' }}>
-            {isDone ? 'SAFE GEKNACKT! (+1 MIN BONUS)' : `SAFE-CRACKER: ${breakdown.title.toUpperCase()}`}
+            {isDone
+              ? crackedBadgeText ?? 'SAFE GEKNACKT! (+1 MIN BONUS)'
+              : `SAFE-CRACKER: ${breakdown.title.toUpperCase()}`}
           </span>
         </div>
         <span style={{ fontSize: '0.78rem', color: '#94A3B8' }}>
@@ -208,13 +213,17 @@ export const BreakdownMinigame: React.FC<BreakdownMinigameProps> = ({
   missedItems,
   onTaskCracked,
   onAskKiCoach,
+  recoveryShares,
+  recoveryCapMinutes,
 }) => {
   const [crackedIds, setCrackedIds] = useState<Record<string, boolean>>({});
+  const [earnedById, setEarnedById] = useState<Record<string, number>>({});
   const [bonusTotal, setBonusTotal] = useState(0);
 
   if (missedItems.length === 0) return null;
 
   const crackedCount = Object.keys(crackedIds).length;
+  const isRecoveryMode = recoveryCapMinutes !== undefined;
 
   return (
     <div
@@ -224,29 +233,48 @@ export const BreakdownMinigame: React.FC<BreakdownMinigameProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 900, color: '#00F0FF', letterSpacing: '0.05em' }}>
           <Sparkles size={15} color="#00F0FF" />
-          NACHBESPRECHUNGS-MINIGAME: KNACK DIE {missedItems.length}{' '}
-          {missedItems.length === 1 ? 'AUFGABE' : 'AUFGABEN'} IN MINI-SCHRITTEN
+          {isRecoveryMode
+            ? `VERLORENE ZEIT ZURÜCKHOLEN: KNACK DIE ${missedItems.length} ${missedItems.length === 1 ? 'AUFGABE' : 'AUFGABEN'}`
+            : `NACHBESPRECHUNGS-MINIGAME: KNACK DIE ${missedItems.length} ${missedItems.length === 1 ? 'AUFGABE' : 'AUFGABEN'} IN MINI-SCHRITTEN`}
         </div>
         <span style={{ fontSize: '0.78rem', color: '#FFB800', fontWeight: 800 }}>
           Geknackt: {crackedCount}/{missedItems.length}
-          {bonusTotal > 0 ? ` (+${bonusTotal} Min Extra-Loot!)` : ' (+1 Min pro Safe)'}
+          {isRecoveryMode
+            ? ` · Gerettet: +${bonusTotal}/${recoveryCapMinutes} Min (max. 50%)`
+            : bonusTotal > 0
+              ? ` (+${bonusTotal} Min Extra-Loot!)`
+              : ' (+1 Min pro Safe)'}
         </span>
       </div>
 
-      {missedItems.map((item) => (
-        <SingleTaskCracker
-          key={item.question.id}
-          item={item}
-          onAskKiCoach={onAskKiCoach}
-          onCracked={() => {
-            if (!crackedIds[item.question.id]) {
-              setCrackedIds((prev) => ({ ...prev, [item.question.id]: true }));
-              const added = onTaskCracked(item.question.stepId);
-              setBonusTotal((t) => t + added);
-            }
-          }}
-        />
-      ))}
+      {missedItems.map((item, idx) => {
+        const earned = earnedById[item.question.id];
+        const plannedShare = recoveryShares?.[idx] ?? 0;
+        const crackedBadgeText = isRecoveryMode
+          ? earned !== undefined && earned > 0
+            ? `SAFE GEKNACKT! (+${earned} MIN ZURÜCK)`
+            : plannedShare > 0
+              ? `SAFE GEKNACKT! (+${plannedShare} MIN ZURÜCK)`
+              : 'SAFE GEKNACKT! (50%-LIMIT ERREICHT)'
+          : undefined;
+
+        return (
+          <SingleTaskCracker
+            key={item.question.id}
+            item={item}
+            onAskKiCoach={onAskKiCoach}
+            crackedBadgeText={crackedBadgeText}
+            onCracked={() => {
+              if (!crackedIds[item.question.id]) {
+                setCrackedIds((prev) => ({ ...prev, [item.question.id]: true }));
+                const added = onTaskCracked(item.question.stepId, idx);
+                setEarnedById((prev) => ({ ...prev, [item.question.id]: added }));
+                setBonusTotal((t) => t + added);
+              }
+            }}
+          />
+        );
+      })}
     </div>
   );
 };

@@ -6,7 +6,10 @@ import {
   getMissionTitle,
 } from './viceCityTiers';
 import type {
+  BossEquipmentId,
+  BossEquipmentItem,
   BossRunOutcome,
+  BossWagerBounds,
   MissionRunOutcome,
   MissionTier,
   NextRecommendedAction,
@@ -18,8 +21,36 @@ import type {
 
 export const MISSION_RUN_LENGTH = 4;
 export const MISSION_PASS_THRESHOLD = 3;
-export const BOSS_RUN_LENGTH = 5;
+export const BOSS_RUN_LENGTH = 6;
 export const BOSS_PASS_THRESHOLD = 4;
+
+export const BOSS_EQUIPMENT_CATALOG: BossEquipmentItem[] = [
+  {
+    id: 'crew_hint',
+    name: 'Crew-Tipp (Scanner)',
+    description: 'Zeigt einmalig vor dem Abschicken den Rechen-Hinweis (Hint) an.',
+    prepQuestionCount: 2,
+    prepPassThreshold: 2,
+  },
+  {
+    id: 'one_time_calculator',
+    name: 'Einmal-Taschenrechner',
+    description: 'Schaltet den Mini-Rechner einmalig für eine wählbare Boss-Aufgabe frei.',
+    prepQuestionCount: 3,
+    prepPassThreshold: 3,
+  },
+  {
+    id: 'error_shield',
+    name: 'Fehler-Schild (2. Chance)',
+    description: 'Fängt deinen ersten Fehler im Boss-Run ab und erlaubt sofort einen neuen Versuch.',
+    prepQuestionCount: 4,
+    prepPassThreshold: 3,
+  },
+];
+
+export function getBossEquipmentItem(id: BossEquipmentId): BossEquipmentItem {
+  return BOSS_EQUIPMENT_CATALOG.find((item) => item.id === id) ?? BOSS_EQUIPMENT_CATALOG[0];
+}
 
 export const WEEKLY_HOMEWORK_BASE_MINUTES = 100;
 export const WEEKLY_TARGET_BUDGET_MINUTES = 240;
@@ -272,6 +303,10 @@ export function evaluateMissionRun(
     respectXp: state.respectXp + respectEarned,
     bestCombo: Math.max(state.bestCombo, maxCombo),
     clearedMissions: updatedCleared,
+    districtEarnedMinutes: {
+      ...(state.districtEarnedMinutes ?? {}),
+      [district.id]: (state.districtEarnedMinutes?.[district.id] ?? 0) + totalLootMinutes,
+    },
     missionTiers: {
       ...(state.missionTiers ?? {}),
       [stepId]: nextTier,
@@ -326,7 +361,155 @@ export function awardBreakdownBonus(
 }
 
 /**
- * Evaluates a 5-question District Boss Run.
+ * Returns total minutes earned in a district, with safe fallbacks for legacy/fast-tracked saves.
+ */
+export function getDistrictEarnedMinutes(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): number {
+  const tracked = state.districtEarnedMinutes?.[districtId] ?? 0;
+  if (tracked > 0) return tracked;
+
+  const district = getDistrictById(districtId);
+  const txSum = state.transactions.reduce((sum, tx) => {
+    if (tx.minutes > 0 && tx.stepId && district.stepIds.includes(tx.stepId)) {
+      return sum + tx.minutes;
+    }
+    return sum;
+  }, 0);
+  if (txSum > 0) return txSum;
+
+  return Math.max(0, state.vaultMinutes);
+}
+
+/**
+ * Generates tiered district questions for a Heist-Prep mini-challenge that unlocks one-time boss equipment.
+ */
+export function generateEquipmentPrepQuestions(
+  districtId: ViceDistrictId,
+  equipmentId: BossEquipmentId,
+  seedOffset = 0,
+  tier: MissionTier = 2
+): MicroQuestion[] {
+  const district = getDistrictById(districtId);
+  const item = getBossEquipmentItem(equipmentId);
+  const pool = district.stepIds.length > 0 ? district.stepIds : [ALL_VICE_STEP_IDS[0]];
+  const questions: MicroQuestion[] = [];
+
+  for (let i = 0; i < item.prepQuestionCount; i++) {
+    const stepId = pool[i % pool.length];
+    const [q] = generateTieredMissionQuestions(stepId, tier, seedOffset + i * 3, 1);
+    if (q) {
+      questions.push({
+        ...q,
+        id: `prep-${districtId}-${equipmentId}-${i}-${q.id}`,
+      });
+    }
+  }
+  return questions;
+}
+
+export function getPreparedBossEquipment(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): BossEquipmentId[] {
+  const savedSet = new Set(state.preparedBossEquipment?.[districtId] ?? []);
+  return BOSS_EQUIPMENT_CATALOG.filter((item) => savedSet.has(item.id)).map((item) => item.id);
+}
+
+/**
+ * Unlocks one-time boss equipment for the given district after passing its Heist-Prep challenge (0 Min cost).
+ */
+export function grantPreparedBossEquipment(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId,
+  equipmentId: BossEquipmentId,
+  now: Date = new Date()
+): ViceCityGameState {
+  const existing = new Set(state.preparedBossEquipment?.[districtId] ?? []);
+  existing.add(equipmentId);
+  const nextList = BOSS_EQUIPMENT_CATALOG.filter((item) => existing.has(item.id)).map(
+    (item) => item.id
+  );
+  return {
+    ...state,
+    preparedBossEquipment: {
+      ...(state.preparedBossEquipment ?? {}),
+      [districtId]: nextList,
+    },
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function getBossWagerBounds(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): BossWagerBounds {
+  const districtEarnedMinutes = getDistrictEarnedMinutes(state, districtId);
+  const availableVaultMinutes = Math.max(0, state.vaultMinutes);
+  const rawMax = districtEarnedMinutes > 0 ? Math.max(1, Math.floor(districtEarnedMinutes * 0.5)) : 0;
+  const maxWager = Math.min(availableVaultMinutes, rawMax);
+  const minWager =
+    maxWager === 0 ? 0 : Math.min(maxWager, Math.max(1, Math.ceil(districtEarnedMinutes * 0.1)));
+
+  return {
+    districtEarnedMinutes,
+    availableVaultMinutes,
+    minWager,
+    maxWager,
+  };
+}
+
+/**
+ * Deducts the boss wager immediately upon entering a boss run and consumes earned equipment for that run.
+ */
+export function commitBossEntry(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId,
+  requestedWagerMinutes: number,
+  now: Date = new Date()
+): {
+  updatedState: ViceCityGameState;
+  wagerMinutes: number;
+  purchasedEquipment: BossEquipmentId[];
+} {
+  const district = getDistrictById(districtId);
+  const purchasedEquipment = getPreparedBossEquipment(state, districtId);
+  const bounds = getBossWagerBounds(state, districtId);
+  const wagerMinutes =
+    bounds.maxWager === 0
+      ? 0
+      : Math.min(bounds.maxWager, Math.max(bounds.minWager, Math.round(requestedWagerMinutes)));
+
+  const nextVault = Math.max(0, state.vaultMinutes - wagerMinutes);
+  const newTransactions: VaultTransaction[] = [];
+  if (wagerMinutes > 0) {
+    newTransactions.push(
+      makeTx('boss_wager', -wagerMinutes, `Boss-Einsatz: ${district.bossName}`, now)
+    );
+  }
+
+  const nextPrepared = { ...(state.preparedBossEquipment ?? {}) };
+  delete nextPrepared[districtId];
+
+  const updatedState: ViceCityGameState = {
+    ...state,
+    vaultMinutes: nextVault,
+    preparedBossEquipment: nextPrepared,
+    transactions: [...newTransactions, ...state.transactions].slice(0, 80),
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    updatedState,
+    wagerMinutes,
+    purchasedEquipment,
+  };
+}
+
+/**
+ * Evaluates a 6-question High-Risk High-Reward District Boss Run.
+ * Linear payout with no weekly curve: 0/6 -> 0x (-100%), 3/6 -> 1x (±0%), 6/6 -> 2x (+100%).
  */
 export function evaluateBossRun(
   state: ViceCityGameState,
@@ -334,6 +517,7 @@ export function evaluateBossRun(
   correctCount: number,
   totalCount: number,
   totalActiveSeconds: number,
+  wagerMinutes = 0,
   now: Date = new Date()
 ): BossRunOutcome {
   const district = getDistrictById(districtId);
@@ -345,28 +529,39 @@ export function evaluateBossRun(
   const weeklyMultiplier = getWeeklyCurveMultiplier(weeklyBefore);
   const activeMinutesCounted = Math.max(1, Math.ceil(Math.max(15, totalActiveSeconds) / 60));
 
-  let earnedMinutes = 0;
+  const safeWager = Math.max(0, Math.round(wagerMinutes));
+  const scoreRatio = totalCount > 0 ? Math.max(0, Math.min(1, correctCount / totalCount)) : 0;
+  const returnedMinutes = Math.max(
+    0,
+    Math.min(safeWager * 2, Math.round(safeWager * 2 * scoreRatio))
+  );
+  const netMinutesDelta = returnedMinutes - safeWager;
+  const lostMinutes = Math.max(0, -netMinutesDelta);
+  const maxRecoverableMinutes = lostMinutes > 0 ? Math.max(1, Math.round(lostMinutes * 0.5)) : 0;
+
   let respectEarned = 0;
-  let tx: VaultTransaction;
+  let txType: VaultTransactionType;
 
   if (passed) {
     if (isFirstClear) {
-      const base = Math.max(district.bossBaseMinutes, activeMinutesCounted);
-      earnedMinutes = applyWeeklyCurve(base, weeklyBefore);
       respectEarned = 220 + correctCount * 20;
-      tx = makeTx('boss_clear', earnedMinutes, `Bezirks-Boss: ${district.bossName}`, now);
+      txType = 'boss_clear';
     } else {
-      const replayBase = Math.max(4, Math.min(7, activeMinutesCounted));
-      earnedMinutes = applyWeeklyCurve(replayBase, weeklyBefore);
       respectEarned = 70 + correctCount * 15;
-      tx = makeTx('boss_replay', earnedMinutes, `Boss-Replay: ${district.bossName}`, now);
+      txType = 'boss_replay';
     }
   } else {
-    const effortBase = Math.max(3, Math.min(6, activeMinutesCounted));
-    earnedMinutes = applyWeeklyCurve(effortBase, weeklyBefore);
     respectEarned = 35 + correctCount * 10;
-    tx = makeTx('effort_retry', earnedMinutes, `Boss-Einsatz (${correctCount}/${totalCount}): ${district.bossName}`, now);
+    txType = 'effort_retry';
   }
+
+  const signedNet = `${netMinutesDelta >= 0 ? '+' : ''}${netMinutesDelta}`;
+  const tx = makeTx(
+    txType,
+    returnedMinutes,
+    `Boss-Heist (${correctCount}/${totalCount}, Einsatz ${safeWager} → Rückzahlung ${returnedMinutes}, Netto ${signedNet} Min): ${district.bossName}`,
+    now
+  );
 
   const updatedBosses = { ...state.clearedBosses };
   if (passed) {
@@ -380,8 +575,8 @@ export function evaluateBossRun(
 
   const updatedState: ViceCityGameState = {
     ...state,
-    vaultMinutes: state.vaultMinutes + earnedMinutes,
-    totalEarnedMinutes: state.totalEarnedMinutes + earnedMinutes,
+    vaultMinutes: state.vaultMinutes + returnedMinutes,
+    totalEarnedMinutes: state.totalEarnedMinutes + Math.max(0, netMinutesDelta),
     respectXp: state.respectXp + respectEarned,
     clearedBosses: updatedBosses,
     transactions: [tx, ...state.transactions].slice(0, 80),
@@ -392,12 +587,63 @@ export function evaluateBossRun(
     districtId,
     passed,
     isFirstClear,
-    earnedMinutes,
+    earnedMinutes: returnedMinutes,
+    wagerMinutes: safeWager,
+    returnedMinutes,
+    netMinutesDelta,
+    lostMinutes,
+    maxRecoverableMinutes,
     respectEarned,
     weeklyMultiplier,
     activeMinutesCounted,
     updatedState,
   };
+}
+
+/**
+ * Evenly distributes the recoverable boss loss cap (max 50% of loss) across missed questions.
+ */
+export function distributeRecoveryShares(
+  maxRecoverableMinutes: number,
+  missedCount: number
+): number[] {
+  if (missedCount <= 0) return [];
+  const cap = Math.max(0, Math.round(maxRecoverableMinutes));
+  if (cap === 0) return Array(missedCount).fill(0);
+
+  const base = Math.floor(cap / missedCount);
+  const rem = cap % missedCount;
+  return Array.from({ length: missedCount }, (_, idx) => base + (idx < rem ? 1 : 0));
+}
+
+/**
+ * Awards recovered lost wager minutes directly (no weekly-curve reduction) during boss post-run breakdown.
+ */
+export function awardBossRecoveryMinutes(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId,
+  minutesToRecover: number,
+  now: Date = new Date()
+): { updatedState: ViceCityGameState; earnedMinutes: number } {
+  const clean = Math.max(0, Math.round(minutesToRecover));
+  if (clean === 0) {
+    return { updatedState: state, earnedMinutes: 0 };
+  }
+  const district = getDistrictById(districtId);
+  const tx = makeTx(
+    'boss_recovery',
+    clean,
+    `Boss-Nachbesprechung gerettet: ${district.bossName}`,
+    now
+  );
+  const updatedState: ViceCityGameState = {
+    ...state,
+    vaultMinutes: state.vaultMinutes + clean,
+    respectXp: state.respectXp + 15,
+    transactions: [tx, ...state.transactions].slice(0, 80),
+    updatedAt: now.toISOString(),
+  };
+  return { updatedState, earnedMinutes: clean };
 }
 
 /**

@@ -145,7 +145,7 @@ describe('aiPromptGenerator', () => {
   describe('URL Helper Functions', () => {
     it('buildGeminiGemUrl returns exact Gemini Gem link', () => {
       const url = buildGeminiGemUrl();
-      expect(url).toBe('https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing');
+      expect(url).toBe('https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe');
     });
 
     it('buildChatGPTUrl encodes prompt parameter correctly', () => {

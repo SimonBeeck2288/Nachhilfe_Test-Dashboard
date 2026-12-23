@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bot,
+  Calculator,
   Check,
   CheckCircle2,
   Copy,
@@ -10,6 +12,7 @@ import {
   Flame,
   Lightbulb,
   RotateCcw,
+  Shield,
   ShieldAlert,
   Sparkles,
   Trophy,
@@ -22,6 +25,7 @@ import {
   applyWeeklyCurve,
   BOSS_PASS_THRESHOLD,
   clampQuestionSeconds,
+  distributeRecoveryShares,
   getNextPendingBossDistrictId,
   getWeeklyEarnedMinutes,
   isDistrictBossUnlocked,
@@ -33,6 +37,7 @@ import {
   GEMINI_APP_URL,
 } from '../../pythagoras/viceCityPromptBuilder';
 import type {
+  BossEquipmentId,
   BossRunOutcome,
   MissionRunOutcome,
   MissionTier,
@@ -71,6 +76,9 @@ export interface HeistRunProps {
   onRetry: () => void;
   onContinueNext: () => void;
   onStartBoss?: (districtId: ViceDistrictId) => void;
+  wagerMinutes?: number;
+  purchasedEquipment?: BossEquipmentId[];
+  onBossRecoveryCracked?: (districtId: ViceDistrictId, minutes: number) => number;
 }
 
 const RESPECTFUL_CORRECT_LINES = ['Sitzt.', 'Sauber.', 'Treffer.', 'Läuft.', 'Exakt.'];
@@ -90,6 +98,9 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
   onRetry,
   onContinueNext,
   onStartBoss,
+  wagerMinutes = 0,
+  purchasedEquipment = [],
+  onBossRecoveryCracked,
 }) => {
   const district = getDistrictById(districtId);
   const currentStepId = useMemo(
@@ -112,6 +123,21 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
 
   const [missionResult, setMissionResult] = useState<MissionRunOutcome | null>(null);
   const [bossResult, setBossResult] = useState<BossRunOutcome | null>(null);
+
+  // One-time Boss equipment state
+  const [calcCharges, setCalcCharges] = useState<number>(() =>
+    purchasedEquipment.includes('one_time_calculator') ? 1 : 0
+  );
+  const [calcActiveForIdx, setCalcActiveForIdx] = useState<number | null>(null);
+  const [hintCharges, setHintCharges] = useState<number>(() =>
+    purchasedEquipment.includes('crew_hint') ? 1 : 0
+  );
+  const [hintActiveForIdx, setHintActiveForIdx] = useState<number | null>(null);
+  const [shieldCharges, setShieldCharges] = useState<number>(() =>
+    purchasedEquipment.includes('error_shield') ? 1 : 0
+  );
+  const [shieldMessage, setShieldMessage] = useState<string | null>(null);
+  const [showAbortConfirm, setShowAbortConfirm] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const nextBtnRef = useRef<HTMLButtonElement>(null);
@@ -139,6 +165,19 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
     const elapsedSeconds = clampQuestionSeconds(elapsedRaw);
     const isCorrect = isMicroAnswerCorrect(currentQuestion, trimmed);
 
+    // One-time Error Shield absorbs the first wrong answer without counting it as a mistake
+    if (!isCorrect && mode === 'boss' && shieldCharges > 0) {
+      setShieldCharges(0);
+      setShieldMessage(
+        'Fehler-Schild ausgelöst! Dieser Versuch zählt nicht — probier es direkt nochmal!'
+      );
+      setInputVal('');
+      setSelectedChoice(null);
+      inputRef.current?.focus();
+      return;
+    }
+
+    setShieldMessage(null);
     const nextCombo = isCorrect ? combo + 1 : 0;
     const nextMaxCombo = Math.max(maxCombo, nextCombo);
     setCombo(nextCombo);
@@ -190,6 +229,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
     setInputVal('');
     setSelectedChoice(null);
     setLastOutcome(null);
+    setShieldMessage(null);
     setQuestionStartMs(Date.now());
   };
 
@@ -370,19 +410,83 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '0.85rem',
+              borderColor:
+                mode === 'boss' && bossResult
+                  ? bossResult.netMinutesDelta > 0
+                    ? 'rgba(0, 230, 118, 0.65)'
+                    : bossResult.netMinutesDelta < 0
+                      ? 'rgba(239, 68, 68, 0.65)'
+                      : 'rgba(148, 163, 184, 0.5)'
+                  : undefined,
             }}
           >
-            <Vault size={28} color="#FFB800" />
+            <Vault
+              size={28}
+              color={
+                mode === 'boss' && bossResult
+                  ? bossResult.netMinutesDelta > 0
+                    ? '#00E676'
+                    : bossResult.netMinutesDelta < 0
+                      ? '#F87171'
+                      : '#CBD5E1'
+                  : '#FFB800'
+              }
+            />
             <div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#FDE68A' }}>
-                {passed ? 'GTA 6 LOOT' : 'EINSATZ-LOOT'}
-              </div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#FFB800', lineHeight: 1.1 }}>
-                +{totalLoot} MIN
-              </div>
-              <div style={{ fontSize: '0.75rem', color: '#FDE68A' }}>
-                Tresor gesamt: <strong>{updatedVault} Min</strong>
-              </div>
+              {mode === 'boss' && bossResult ? (
+                <>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#FDE68A' }}>
+                    {bossResult.netMinutesDelta > 0
+                      ? 'GEWINN'
+                      : bossResult.netMinutesDelta === 0
+                        ? 'EINSATZ ZURÜCK'
+                        : 'VERLUST'}
+                  </div>
+                  <div
+                    data-testid="boss-net-delta"
+                    style={{
+                      fontSize: '1.5rem',
+                      fontWeight: 900,
+                      color:
+                        bossResult.netMinutesDelta > 0
+                          ? '#00E676'
+                          : bossResult.netMinutesDelta < 0
+                            ? '#F87171'
+                            : '#FFFFFF',
+                      lineHeight: 1.1,
+                    }}
+                  >
+                    {bossResult.netMinutesDelta > 0
+                      ? `+${bossResult.netMinutesDelta} MIN`
+                      : bossResult.netMinutesDelta === 0
+                        ? '±0 MIN'
+                        : `${bossResult.netMinutesDelta} MIN`}
+                  </div>
+                  <div style={{ fontSize: '0.74rem', color: '#E2E8F0' }}>
+                    Rückzahlung: <strong>{bossResult.returnedMinutes} Min</strong> (Einsatz: {bossResult.wagerMinutes} Min)
+                  </div>
+                  {bossResult.maxRecoverableMinutes > 0 && (
+                    <div style={{ fontSize: '0.72rem', color: '#00F0FF', fontWeight: 700 }}>
+                      Bis zu +{bossResult.maxRecoverableMinutes} Min unten zurückholbar (max. 50%)
+                    </div>
+                  )}
+                  <div style={{ fontSize: '0.74rem', color: '#FDE68A' }}>
+                    Tresor gesamt: <strong>{updatedVault} Min</strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#FDE68A' }}>
+                    {passed ? 'GTA 6 LOOT' : 'EINSATZ-LOOT'}
+                  </div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#FFB800', lineHeight: 1.1 }}>
+                    +{totalLoot} MIN
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#FDE68A' }}>
+                    Tresor gesamt: <strong>{updatedVault} Min</strong>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -549,13 +653,30 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
         )}
 
         {/* Interactive Post-Run Safe-Cracker Breakdown Minigame */}
-        {missed.length > 0 && (
-          <BreakdownMinigame
-            missedItems={missed}
-            onTaskCracked={onBreakdownCracked}
-            onAskKiCoach={() => setIsCoachChatOpen(true)}
-          />
-        )}
+        {missed.length > 0 && (() => {
+          const isBossLossRecovery =
+            mode === 'boss' && Boolean(bossResult && bossResult.maxRecoverableMinutes > 0);
+          const recoveryShares = isBossLossRecovery
+            ? distributeRecoveryShares(bossResult?.maxRecoverableMinutes ?? 0, missed.length)
+            : undefined;
+          return (
+            <BreakdownMinigame
+              missedItems={missed}
+              recoveryShares={recoveryShares}
+              recoveryCapMinutes={
+                isBossLossRecovery ? bossResult?.maxRecoverableMinutes : undefined
+              }
+              onTaskCracked={(sId, idx) => {
+                if (isBossLossRecovery && recoveryShares) {
+                  const share = recoveryShares[idx] ?? 0;
+                  return onBossRecoveryCracked ? onBossRecoveryCracked(districtId, share) : 0;
+                }
+                return onBreakdownCracked(sId);
+              }}
+              onAskKiCoach={() => setIsCoachChatOpen(true)}
+            />
+          );
+        })()}
 
         <KiCoachChatModal
           isOpen={isCoachChatOpen}
@@ -588,7 +709,11 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
             }}
           >
             <RotateCcw size={16} />
-            {passed ? `Nächstes Tier (${TIER_LABELS[missionResult?.nextTier ?? tier]})` : 'Nochmal versuchen'}
+            {mode === 'boss'
+              ? 'Boss nochmal spielen'
+              : passed
+                ? `Nächstes Tier (${TIER_LABELS[missionResult?.nextTier ?? tier]})`
+                : 'Nochmal versuchen'}
           </button>
 
           {passed && (
@@ -655,7 +780,13 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <button
             type="button"
-            onClick={onBackToBoard}
+            onClick={() => {
+              if (mode === 'boss' && (wagerMinutes > 0 || purchasedEquipment.length > 0)) {
+                setShowAbortConfirm(true);
+              } else {
+                onBackToBoard();
+              }
+            }}
             className="vice-btn-ghost"
             style={{
               padding: '0.4rem 0.7rem',
@@ -709,8 +840,28 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           </span>
         </div>
 
-        {/* Combo Badge (Clean Run — no mid-run help spoilers) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        {/* Wager & Combo Badge (Clean Run — no mid-run help spoilers) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {mode === 'boss' && (
+            <span
+              data-testid="boss-wager-pill"
+              style={{
+                padding: '0.32rem 0.65rem',
+                borderRadius: '999px',
+                backgroundColor: 'rgba(255, 184, 0, 0.16)',
+                border: '1px solid rgba(255, 184, 0, 0.5)',
+                color: '#FFB800',
+                fontSize: '0.78rem',
+                fontWeight: 900,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+              }}
+            >
+              <Vault size={13} color="#FFB800" />
+              EINSATZ: {wagerMinutes} MIN
+            </span>
+          )}
           <span
             className={!calmFx && combo >= 2 ? 'vice-combo-badge' : undefined}
             style={{
@@ -731,6 +882,150 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Abort Confirmation Guard for Boss Runs */}
+      {showAbortConfirm && mode === 'boss' && (
+        <div
+          data-testid="boss-abort-confirm"
+          className="vice-card"
+          style={{
+            padding: '0.85rem 1.15rem',
+            border: '1.5px solid rgba(239, 68, 68, 0.7)',
+            backgroundColor: 'rgba(42, 12, 22, 0.92)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', color: '#FECACA', fontSize: '0.88rem', fontWeight: 700 }}>
+            <AlertTriangle size={18} color="#F87171" />
+            <span>
+              Achtung: Dein Einsatz ({wagerMinutes} Min)
+              {purchasedEquipment.length > 0 ? ' und dein erarbeitetes Equipment' : ''} verfallen bei Abbruch unwiderruflich!
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={() => setShowAbortConfirm(false)}
+              className="vice-btn-cyan"
+              style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+            >
+              Weiterkämpfen
+            </button>
+            <button
+              type="button"
+              onClick={onBackToBoard}
+              className="vice-btn-ghost"
+              style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem', color: '#FCA5A5', borderColor: 'rgba(239, 68, 68, 0.5)' }}
+            >
+              Trotzdem abbrechen
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Boss One-Time Equipment Belt */}
+      {mode === 'boss' && purchasedEquipment.length > 0 && (
+        <div
+          data-testid="boss-equipment-belt"
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.55rem',
+          }}
+        >
+          {purchasedEquipment.includes('one_time_calculator') && (
+            <button
+              type="button"
+              data-testid="use-equipment-calculator"
+              disabled={
+                calcCharges === 0 ||
+                calcActiveForIdx === qIndex ||
+                Boolean(lastOutcome) ||
+                Boolean(currentQuestion.allowCalculator)
+              }
+              onClick={() => {
+                setCalcCharges(0);
+                setCalcActiveForIdx(qIndex);
+              }}
+              className={calcCharges > 0 && !currentQuestion.allowCalculator ? 'vice-btn-cyan' : 'vice-btn-ghost'}
+              style={{
+                padding: '0.42rem 0.85rem',
+                fontSize: '0.8rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                opacity: calcCharges === 0 && calcActiveForIdx !== qIndex ? 0.55 : 1,
+              }}
+            >
+              <Calculator size={14} />
+              {currentQuestion.allowCalculator
+                ? 'Rechner schon frei'
+                : calcActiveForIdx === qIndex
+                  ? 'Rechner aktiv'
+                  : calcCharges > 0
+                    ? 'Einmal-Rechner nutzen (1×)'
+                    : 'Rechner verbraucht'}
+            </button>
+          )}
+
+          {purchasedEquipment.includes('crew_hint') && (
+            <button
+              type="button"
+              data-testid="use-equipment-hint"
+              disabled={hintCharges === 0 || hintActiveForIdx === qIndex || Boolean(lastOutcome)}
+              onClick={() => {
+                setHintCharges(0);
+                setHintActiveForIdx(qIndex);
+              }}
+              className={hintCharges > 0 ? 'vice-btn-ghost' : 'vice-btn-ghost'}
+              style={{
+                padding: '0.42rem 0.85rem',
+                fontSize: '0.8rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                borderColor: hintCharges > 0 ? 'rgba(255, 184, 0, 0.55)' : undefined,
+                color: hintCharges > 0 ? '#FDE68A' : undefined,
+                opacity: hintCharges === 0 && hintActiveForIdx !== qIndex ? 0.55 : 1,
+              }}
+            >
+              <Lightbulb size={14} color={hintCharges > 0 ? '#FFB800' : undefined} />
+              {hintActiveForIdx === qIndex
+                ? 'Crew-Tipp aktiv'
+                : hintCharges > 0
+                  ? 'Crew-Tipp aufdecken (1×)'
+                  : 'Crew-Tipp verbraucht'}
+            </button>
+          )}
+
+          {purchasedEquipment.includes('error_shield') && (
+            <span
+              data-testid="equipment-shield-status"
+              style={{
+                padding: '0.4rem 0.8rem',
+                borderRadius: '999px',
+                backgroundColor: shieldCharges > 0 ? 'rgba(0, 230, 118, 0.14)' : 'rgba(51, 65, 85, 0.45)',
+                border: shieldCharges > 0 ? '1px solid rgba(0, 230, 118, 0.5)' : '1px solid rgba(148, 163, 184, 0.25)',
+                color: shieldCharges > 0 ? '#00E676' : '#94A3B8',
+                fontSize: '0.78rem',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <Shield size={14} />
+              {shieldCharges > 0 ? 'Fehler-Schild bereit' : 'Fehler-Schild ausgelöst'}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Main Question Card */}
       <section
@@ -790,7 +1085,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           isCorrect={Boolean(lastOutcome?.isCorrect)}
         />
 
-        {currentQuestion.allowCalculator && (
+        {(currentQuestion.allowCalculator || calcActiveForIdx === qIndex) && (
           <MiniPythagorasCalculator
             theme="vice"
             onUseResult={(formatted) => {
@@ -800,6 +1095,49 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
               }
             }}
           />
+        )}
+
+        {hintActiveForIdx === qIndex && (
+          <div
+            data-testid="boss-crew-hint-box"
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '12px',
+              backgroundColor: 'rgba(255, 184, 0, 0.14)',
+              border: '1px solid rgba(255, 184, 0, 0.55)',
+              color: '#FDE68A',
+              fontSize: '0.88rem',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.5rem',
+            }}
+          >
+            <Lightbulb size={16} color="#FFB800" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>CREW-TIPP:</strong> {currentQuestion.hint || missionMeta.proTip}
+            </div>
+          </div>
+        )}
+
+        {shieldMessage && (
+          <div
+            data-testid="boss-shield-triggered"
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '12px',
+              backgroundColor: 'rgba(0, 230, 118, 0.15)',
+              border: '1.5px solid rgba(0, 230, 118, 0.6)',
+              color: '#BBF7D0',
+              fontSize: '0.88rem',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <Shield size={17} color="#00E676" style={{ flexShrink: 0 }} />
+            <span>{shieldMessage}</span>
+          </div>
         )}
 
         {/* Input / Choices */}

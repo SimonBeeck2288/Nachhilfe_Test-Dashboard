@@ -147,7 +147,7 @@ describe('Challenger M2.1 Empirical Stress & Edge Case Verification', () => {
 
   describe('4. URL Encoding Helpers Integrity and Reversibility', () => {
     it('buildGeminiGemUrl returns exact hardcoded Gem URL', () => {
-      expect(buildGeminiGemUrl()).toBe('https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing');
+      expect(buildGeminiGemUrl()).toBe('https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe');
     });
 
     it('buildChatGPTUrl produces a valid URL with fully encoded query parameters', () => {

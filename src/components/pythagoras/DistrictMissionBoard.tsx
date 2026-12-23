@@ -7,12 +7,12 @@ import {
   VICE_DISTRICTS,
 } from '../../pythagoras/viceCityData';
 import {
-  applyWeeklyCurve,
+  BOSS_RUN_LENGTH,
+  getBossWagerBounds,
   getCampaignStats,
   getMissionTier,
   getNextRecommendedAction,
   getNextRecommendedStepId,
-  getWeeklyEarnedMinutes,
   isDistrictBossUnlocked,
   previewMissionReward,
 } from '../../pythagoras/viceCityEngine';
@@ -45,16 +45,13 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
   const selectedDistrict = getDistrictById(selectedDistrictId);
   const bossUnlocked = isDistrictBossUnlocked(gameState, selectedDistrict.id);
   const bossCleared = gameState.clearedBosses[selectedDistrict.id];
-  const weeklyEarned = getWeeklyEarnedMinutes(gameState);
-  const bossRewardPreview = bossCleared
-    ? applyWeeklyCurve(5, weeklyEarned)
-    : applyWeeklyCurve(selectedDistrict.bossBaseMinutes, weeklyEarned);
+  const selectedBossBounds = getBossWagerBounds(gameState, selectedDistrict.id);
 
   const heroBossDistrict =
     recommendedAction.kind === 'boss' ? getDistrictById(recommendedAction.districtId) : null;
-  const heroBossRewardPreview = heroBossDistrict
-    ? applyWeeklyCurve(heroBossDistrict.bossBaseMinutes, weeklyEarned)
-    : 0;
+  const heroBossBounds = heroBossDistrict
+    ? getBossWagerBounds(gameState, heroBossDistrict.id)
+    : null;
 
   const stats = getCampaignStats(gameState);
 
@@ -160,7 +157,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
                     borderRadius: '999px',
                   }}
                 >
-                  BEZIRKS-BOSS · 5 MIX-AUFGABEN
+                  BEZIRKS-BOSS · {BOSS_RUN_LENGTH} MIX-AUFGABEN
                 </span>
                 <span
                   style={{
@@ -173,7 +170,9 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
                     borderRadius: '999px',
                   }}
                 >
-                  LOOT: +{heroBossRewardPreview} MIN GTA 6
+                  {heroBossBounds && heroBossBounds.maxWager > 0
+                    ? `HIGH RISK · BIS +${heroBossBounds.maxWager} MIN (2× EINSATZ)`
+                    : 'HIGH RISK · 2× EINSATZ'}
                 </span>
               </div>
 
@@ -681,7 +680,7 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#FFB800', letterSpacing: '0.05em' }}>
-                  BEZIRKS-BOSS · 5 MIX-AUFGABEN
+                  BEZIRKS-BOSS · {BOSS_RUN_LENGTH} MIX-AUFGABEN
                 </span>
                 <span
                   style={{
@@ -693,7 +692,9 @@ export const DistrictMissionBoard: React.FC<DistrictMissionBoardProps> = ({
                     borderRadius: '999px',
                   }}
                 >
-                  +{bossRewardPreview} MIN GTA 6
+                  {selectedBossBounds.maxWager > 0
+                    ? `HIGH RISK · BIS +${selectedBossBounds.maxWager} MIN (2× EINSATZ)`
+                    : 'HIGH RISK · 2× EINSATZ'}
                 </span>
               </div>
               <div style={{ fontSize: '1.08rem', fontWeight: 900, color: '#FFFFFF', marginTop: '0.1rem' }}>

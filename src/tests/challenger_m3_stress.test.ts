@@ -197,7 +197,7 @@ describe('Challenger M3 — Sidecar Window & Integration Stress & Empirical Veri
       expect(mockWindowOpen).toHaveBeenCalledTimes(1);
       const [url, target, features] = mockWindowOpen.mock.calls[0];
 
-      expect(url).toBe('https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing');
+      expect(url).toBe('https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe');
       expect(target).toBe('_blank');
       expect(features).toBe('width=480,height=750,resizable=yes,scrollbars=yes');
     });
@@ -226,7 +226,7 @@ Frage: Was ist 15% von 200 €? Äpfel, Öle & Übermut!`;
 
     it('returns exact static Gemini Gem URL', () => {
       expect(buildGeminiGemUrl()).toBe(
-        'https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing'
+        'https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe'
       );
     });
   });

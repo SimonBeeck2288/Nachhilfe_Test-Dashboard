@@ -14,22 +14,31 @@ import {
 import {
   applyFastTrackCalibration,
   applyWeeklyCurve,
+  awardBossRecoveryMinutes,
   awardBreakdownBonus,
+  BOSS_EQUIPMENT_CATALOG,
   BOSS_RUN_LENGTH,
   clampQuestionSeconds,
   coachAdjustVault,
   coachToggleMissionCleared,
+  commitBossEntry,
+  distributeRecoveryShares,
   evaluateBossRun,
   evaluateMissionRun,
   generateDistrictBossQuestions,
+  generateEquipmentPrepQuestions,
   generateMissionRunQuestions,
+  getBossWagerBounds,
   getCampaignStats,
+  getDistrictEarnedMinutes,
   getMissionTier,
   getNextPendingBossDistrictId,
   getNextRecommendedAction,
   getNextRecommendedStepId,
+  getPreparedBossEquipment,
   getWeeklyCurveMultiplier,
   getWeeklyEarnedMinutes,
+  grantPreparedBossEquipment,
   isDistrictBossUnlocked,
   MISSION_RUN_LENGTH,
   redeemVaultMinutes,
@@ -196,9 +205,20 @@ describe('Vice City: Adaptive Tier Scaling, Stagnation & Effort-Based Economy', 
     }
     expect(getWeeklyEarnedMinutes(state, monday)).toBeGreaterThanOrEqual(60);
     expect(isDistrictBossUnlocked(state, 'py_grundlagen')).toBe(true);
-    const bossRes = evaluateBossRun(state, 'py_grundlagen', 5, 5, 240, monday);
+    const bounds = getBossWagerBounds(state, 'py_grundlagen');
+    const committed = commitBossEntry(state, 'py_grundlagen', bounds.maxWager, monday);
+    const bossRes = evaluateBossRun(
+      committed.updatedState,
+      'py_grundlagen',
+      6,
+      BOSS_RUN_LENGTH,
+      240,
+      committed.wagerMinutes,
+      monday
+    );
     expect(bossRes.passed).toBe(true);
-    expect(bossRes.earnedMinutes).toBeGreaterThanOrEqual(5);
+    expect(bossRes.returnedMinutes).toBe(committed.wagerMinutes * 2);
+    expect(bossRes.netMinutesDelta).toBe(committed.wagerMinutes);
   });
 
   it('clamps seconds, supports Fast-Track, Coach vault redemption, and mission override', () => {
@@ -267,7 +287,7 @@ describe('Vice City: Foolproof Breakdown Minigame & Gemini KI-Coach Prompt', () 
   });
 
   it('builds a tailored Socratic German teacher prompt for Gemini on stagnation', () => {
-    expect(GEMINI_APP_URL).toContain('gemini.google.com');
+    expect(GEMINI_APP_URL).toBe('https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe');
     const prompt = buildStagnationTeacherPrompt({
       studentName: 'Max',
       missionCodename: 'Cut & Drop (−)',
@@ -513,7 +533,7 @@ describe('Vice City: Update-safe Campaign Progression & Legacy Saves', () => {
     });
 
     // After conquering the boss, progression advances to district 2's first mission
-    state = evaluateBossRun(state, firstDistrict.id, 5, 5, 240, monday).updatedState;
+    state = evaluateBossRun(state, firstDistrict.id, 6, BOSS_RUN_LENGTH, 240, 10, monday).updatedState;
     expect(getNextPendingBossDistrictId(state)).toBeNull();
     expect(getNextRecommendedAction(state)).toEqual({
       kind: 'mission',
@@ -536,5 +556,131 @@ describe('Vice City: Update-safe Campaign Progression & Legacy Saves', () => {
       kind: 'mission',
       stepId: secondDistrict.stepIds[0],
     });
+  });
+
+  it('tracks district earnings and computes boss wager bounds (10%-50%) capped by vault', () => {
+    const monday = new Date('2026-12-07T12:00:00.000Z');
+    let state = createInitialViceCityState('boss-wager-bounds', 'Max');
+    const firstDistrict = VICE_DISTRICTS[0];
+
+    for (const stepId of firstDistrict.stepIds) {
+      state = evaluateMissionRun(state, stepId, 4, 4, 4, 180, monday).updatedState;
+    }
+
+    const districtEarned = getDistrictEarnedMinutes(state, firstDistrict.id);
+    expect(districtEarned).toBeGreaterThan(0);
+    expect(state.districtEarnedMinutes[firstDistrict.id]).toBe(districtEarned);
+
+    const bounds = getBossWagerBounds(state, firstDistrict.id);
+    expect(bounds.districtEarnedMinutes).toBe(districtEarned);
+    expect(bounds.maxWager).toBe(Math.floor(districtEarned * 0.5));
+    expect(bounds.minWager).toBe(Math.ceil(districtEarned * 0.1));
+
+    // If vault < 50% of district earnings, maxWager clamps to vault
+    const tightState: ViceCityGameState = { ...state, vaultMinutes: 8 };
+    const tightBounds = getBossWagerBounds(tightState, firstDistrict.id);
+    expect(tightBounds.availableVaultMinutes).toBe(8);
+    expect(tightBounds.maxWager).toBe(8);
+
+    // Zero-vault fallback prevents soft-lock
+    const emptyState: ViceCityGameState = { ...state, vaultMinutes: 0 };
+    const emptyBounds = getBossWagerBounds(emptyState, firstDistrict.id);
+    expect(emptyBounds.minWager).toBe(0);
+    expect(emptyBounds.maxWager).toBe(0);
+  });
+
+  it('earns boss equipment via Heist-Prep challenges at 0 Min cost and consumes it on boss start', () => {
+    const monday = new Date('2026-12-07T12:00:00.000Z');
+    const district = VICE_DISTRICTS[0];
+    let state: ViceCityGameState = {
+      ...createInitialViceCityState('boss-prep-earn', 'Max'),
+      vaultMinutes: 50,
+      districtEarnedMinutes: { [district.id]: 60 },
+    };
+
+    expect(BOSS_EQUIPMENT_CATALOG.map((item) => [item.id, item.prepPassThreshold, item.prepQuestionCount])).toEqual([
+      ['crew_hint', 2, 2],
+      ['one_time_calculator', 3, 3],
+      ['error_shield', 3, 4],
+    ]);
+
+    for (const item of BOSS_EQUIPMENT_CATALOG) {
+      const qs = generateEquipmentPrepQuestions(district.id, item.id, 1);
+      expect(qs).toHaveLength(item.prepQuestionCount);
+      qs.forEach((q) => {
+        expect(q.prompt.length).toBeGreaterThan(0);
+        expect(q.correctAnswer.length).toBeGreaterThan(0);
+      });
+    }
+
+    // Granting earned equipment never costs vault minutes and persists per district
+    state = grantPreparedBossEquipment(state, district.id, 'one_time_calculator', monday);
+    state = grantPreparedBossEquipment(state, district.id, 'crew_hint', monday);
+    expect(state.vaultMinutes).toBe(50);
+    expect(getPreparedBossEquipment(state, district.id)).toEqual(['crew_hint', 'one_time_calculator']);
+    expect(getPreparedBossEquipment(state, VICE_DISTRICTS[1].id)).toEqual([]);
+
+    // Committing boss entry deducts ONLY wager and consumes earned equipment for that run
+    const committed = commitBossEntry(state, district.id, 20, monday);
+    expect(committed.wagerMinutes).toBe(20);
+    expect(committed.purchasedEquipment).toEqual(['crew_hint', 'one_time_calculator']);
+    expect(committed.updatedState.vaultMinutes).toBe(30); // 50 - 20 (0 Min equipment cost)
+    expect(committed.updatedState.transactions.some((t) => t.type === 'boss_wager')).toBe(true);
+    expect(committed.updatedState.transactions.some((t) => t.type === 'boss_equipment')).toBe(false);
+    expect(getPreparedBossEquipment(committed.updatedState, district.id)).toEqual([]);
+
+    expect(BOSS_RUN_LENGTH).toBe(6);
+
+    // 0/6 -> -100%
+    const zero = evaluateBossRun(committed.updatedState, district.id, 0, 6, 180, 20, monday);
+    expect(zero.passed).toBe(false);
+    expect(zero.returnedMinutes).toBe(0);
+    expect(zero.netMinutesDelta).toBe(-20);
+    expect(zero.lostMinutes).toBe(20);
+    expect(zero.maxRecoverableMinutes).toBe(10);
+    expect(zero.updatedState.vaultMinutes).toBe(30);
+
+    // 3/6 -> break-even (±0%)
+    const half = evaluateBossRun(committed.updatedState, district.id, 3, 6, 180, 20, monday);
+    expect(half.passed).toBe(false);
+    expect(half.returnedMinutes).toBe(20);
+    expect(half.netMinutesDelta).toBe(0);
+    expect(half.lostMinutes).toBe(0);
+    expect(half.maxRecoverableMinutes).toBe(0);
+    expect(half.updatedState.vaultMinutes).toBe(50);
+
+    // 4/6 -> conquers district + positive return
+    const four = evaluateBossRun(committed.updatedState, district.id, 4, 6, 180, 20, monday);
+    expect(four.passed).toBe(true);
+    expect(four.returnedMinutes).toBe(Math.round((20 * 2 * 4) / 6)); // 27
+    expect(four.netMinutesDelta).toBe(7);
+    expect(four.updatedState.clearedBosses[district.id]).toBeTruthy();
+
+    // 6/6 -> doubled (+100%)
+    const perfect = evaluateBossRun(committed.updatedState, district.id, 6, 6, 180, 20, monday);
+    expect(perfect.passed).toBe(true);
+    expect(perfect.returnedMinutes).toBe(40);
+    expect(perfect.netMinutesDelta).toBe(20);
+    expect(perfect.updatedState.vaultMinutes).toBe(70); // 30 + 40
+  });
+
+  it('caps boss loss recovery in Safe-Cracker at exactly 50% of lost minutes', () => {
+    const monday = new Date('2026-12-07T12:00:00.000Z');
+    const district = VICE_DISTRICTS[0];
+    const shares = distributeRecoveryShares(10, 6);
+    expect(shares).toHaveLength(6);
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(10);
+
+    expect(distributeRecoveryShares(0, 3)).toEqual([0, 0, 0]);
+    expect(distributeRecoveryShares(5, 0)).toEqual([]);
+
+    const state: ViceCityGameState = {
+      ...createInitialViceCityState('boss-recovery', 'Max'),
+      vaultMinutes: 25,
+    };
+    const recovered = awardBossRecoveryMinutes(state, district.id, 2, monday);
+    expect(recovered.earnedMinutes).toBe(2);
+    expect(recovered.updatedState.vaultMinutes).toBe(27);
+    expect(recovered.updatedState.transactions[0]?.type).toBe('boss_recovery');
   });
 });

@@ -155,7 +155,7 @@ ${specificInstructions}
 }
 
 export function buildGeminiGemUrl(): string {
-  return 'https://gemini.google.com/gem/1m2yWdldrntHGejlraHYZGiLS80ixxq45?usp=sharing';
+  return 'https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe';
 }
 
 export function buildChatGPTUrl(prompt: string): string {

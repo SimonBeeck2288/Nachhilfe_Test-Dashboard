@@ -282,7 +282,7 @@ describe('Challenger M4.2: Empirical Stress & Edge Case Verification Suite', () 
 
     it('builds valid URLs for Gemini Gem, ChatGPT, and HuggingChat', () => {
       const gemUrl = buildGeminiGemUrl();
-      expect(gemUrl).toContain('gemini.google.com/gem/');
+      expect(gemUrl).toBe('https://gemini.google.com/notebook/e1da75f1-404a-4cc6-9229-05554e0ffbbe');
 
       const testPrompt = 'Erkläre Brüche für Hannah';
       const chatGptUrl = buildChatGPTUrl(testPrompt);
