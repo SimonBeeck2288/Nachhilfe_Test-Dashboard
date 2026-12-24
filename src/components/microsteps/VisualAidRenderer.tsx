@@ -4,9 +4,14 @@ import type { VisualAid } from '../../microsteps/types';
 interface VisualAidRendererProps {
   aid: VisualAid;
   theme?: 'light' | 'vice';
+  abstractMode?: boolean;
 }
 
-export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme = 'light' }) => {
+export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({
+  aid,
+  theme = 'light',
+  abstractMode = false,
+}) => {
   const isVice = theme === 'vice';
   const cardBg = isVice ? '#0D1024' : '#F8FAFC';
   const cardBorder = isVice ? '1px solid rgba(0, 240, 255, 0.28)' : '1px solid #E2E8F0';
@@ -292,9 +297,12 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
       }
 
       const startX = aid.jumpFrom !== undefined ? toX(aid.jumpFrom) : null;
-      const endVal =
-        aid.jumpFrom !== undefined && aid.jumpBy !== undefined ? aid.jumpFrom + aid.jumpBy : null;
-      const endX = endVal !== null ? toX(endVal) : null;
+      const dir = (aid.jumpBy ?? 0) >= 0 ? 1 : -1;
+      const arrowLen = 38;
+      const arrowEndX =
+        startX !== null
+          ? Math.max(padX + 8, Math.min(width - padX - 8, startX + dir * arrowLen))
+          : null;
 
       return (
         <div
@@ -349,20 +357,30 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
               <circle cx={toX(aid.highlight)} cy={56} r={6} fill={cyanAccent} />
             )}
 
-            {/* Jump arc (does NOT reveal the answer text, only visual direction) */}
-            {startX !== null && endX !== null && aid.jumpBy !== undefined && (
-              <g>
+            {/* Direction arrow only (never lands on the destination tick so the answer cannot be read off) */}
+            {startX !== null && arrowEndX !== null && aid.jumpBy !== undefined && (
+              <g data-testid="number-line-direction">
                 <circle cx={startX} cy={56} r={5.5} fill={cyanAccent} />
-                <path
-                  d={`M ${startX} 50 Q ${(startX + endX) / 2} 10 ${endX} 50`}
-                  fill="none"
+                <line
+                  x1={startX}
+                  y1={30}
+                  x2={arrowEndX}
+                  y2={30}
                   stroke={aid.jumpBy >= 0 ? greenAccent : goldAccent}
                   strokeWidth={2.5}
-                  strokeDasharray="4 3"
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={
+                    dir > 0
+                      ? `${arrowEndX + 2},30 ${arrowEndX - 6},25 ${arrowEndX - 6},35`
+                      : `${arrowEndX - 2},30 ${arrowEndX + 6},25 ${arrowEndX + 6},35`
+                  }
+                  fill={aid.jumpBy >= 0 ? greenAccent : goldAccent}
                 />
                 <text
-                  x={(startX + endX) / 2}
-                  y={22}
+                  x={(startX + arrowEndX) / 2}
+                  y={18}
                   textAnchor="middle"
                   fontSize={12}
                   fontWeight={700}
@@ -379,8 +397,40 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
     }
 
     case 'dot_grid': {
+      if (abstractMode) {
+        return (
+          <div
+            data-testid="dot-grid-abstract"
+            aria-label={`Punktefeld: ${aid.rows} Reihen mal ${aid.cols} Punkte`}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1.1rem 1.35rem',
+              backgroundColor: cardBg,
+              borderRadius: '14px',
+              border: cardBorder,
+            }}
+          >
+            <div
+              style={{
+                padding: '0.75rem 1.15rem',
+                borderRadius: '10px',
+                backgroundColor: surfaceInner,
+                border: `2px dashed ${cyanAccent}`,
+                color: textPrimary,
+                fontSize: '0.96rem',
+                fontWeight: 800,
+              }}
+            >
+              {aid.rows} Reihen × {aid.cols} Punkte = ?
+            </div>
+          </div>
+        );
+      }
       return (
         <div
+          data-testid="dot-grid-cells"
           aria-label={`Punktefeld: ${aid.rows} Reihen mit je ${aid.cols} Punkten`}
           style={{
             display: 'flex',
@@ -491,9 +541,70 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
 
     case 'square_grid': {
       const cellSize = aid.side <= 5 ? 24 : 18;
+      const ariaText =
+        aid.ask === 'side'
+          ? `Quadrat mit Fläche ${aid.side * aid.side}`
+          : `Quadrat mit Seitenlänge ${aid.side}`;
+      if (abstractMode) {
+        return (
+          <div
+            aria-label={ariaText}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '1rem 1.25rem',
+              backgroundColor: cardBg,
+              borderRadius: '14px',
+              border: cardBorder,
+            }}
+          >
+            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: cyanAccent }}>
+              {aid.ask === 'area'
+                ? `Seitenlänge: ${aid.side} · ${aid.side}`
+                : `Fläche: ${aid.side * aid.side} Kästchen (Seite = ?)`}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: aid.ask === 'side' ? goldAccent : cyanAccent }}>
+                {aid.ask === 'side' ? '?' : aid.side}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div
+                  data-testid="square-grid-abstract"
+                  style={{
+                    width: 112,
+                    height: 112,
+                    backgroundColor: surfaceInner,
+                    border: `2px solid ${aid.ask === 'side' ? pinkAccent : cyanAccent}`,
+                    borderRadius: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.15rem',
+                    fontWeight: 900,
+                    color: textPrimary,
+                  }}
+                >
+                  <span style={{ fontSize: '0.7rem', letterSpacing: '0.06em', color: textSecondary }}>
+                    FLÄCHE
+                  </span>
+                  <span style={{ fontSize: '1.3rem', color: aid.ask === 'side' ? cyanAccent : goldAccent }}>
+                    {aid.ask === 'side' ? aid.side * aid.side : '?'}
+                  </span>
+                </div>
+                <span style={{ fontSize: '0.82rem', fontWeight: 800, color: aid.ask === 'side' ? goldAccent : cyanAccent }}>
+                  {aid.ask === 'side' ? '?' : aid.side}
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      }
       return (
         <div
-          aria-label={`Quadrat mit Seitenlänge ${aid.side}`}
+          aria-label={ariaText}
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -509,6 +620,7 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
             {aid.ask === 'area' ? `Seitenlänge: ${aid.side} · ${aid.side}` : `Fläche: ${aid.side * aid.side} Kästchen (Seite = ?)`}
           </div>
           <div
+            data-testid="square-grid-cells"
             style={{
               display: 'grid',
               gridTemplateColumns: `repeat(${aid.side}, ${cellSize}px)`,
@@ -566,7 +678,15 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
             <line x1={cx} y1={cy} x2={cx + len} y2={cy} stroke={textPrimary} strokeWidth={3} strokeLinecap="round" />
             {/* Second ray */}
             <line x1={cx} y1={cy} x2={x2} y2={y2} stroke={textPrimary} strokeWidth={3} strokeLinecap="round" />
-            {isRight ? (
+            {abstractMode ? (
+              <path
+                data-testid="angle-check-abstract"
+                d={`M ${cx + 26} ${cy} A 26 26 0 0 0 ${cx + 26 * Math.cos(rad)} ${cy - 26 * Math.sin(rad)}`}
+                fill="none"
+                stroke={strokeMain}
+                strokeWidth={2}
+              />
+            ) : isRight ? (
               <g>
                 <path
                   d={`M ${cx + 26} ${cy} A 26 26 0 0 0 ${cx} ${cy - 26}`}
@@ -741,7 +861,7 @@ export const VisualAidRenderer: React.FC<VisualAidRendererProps> = ({ aid, theme
       const c2 = aid.c * aid.c;
       return (
         <div
-          aria-label={`Pythagoras-Quadrate ${a2} plus ${b2} gleich ${c2}`}
+          aria-label={`Pythagoras-Quadrate ${aid.hide === 'a2' ? '?' : a2} plus ${aid.hide === 'b2' ? '?' : b2} gleich ${aid.hide === 'c2' ? '?' : c2}`}
           style={{
             padding: '1rem',
             backgroundColor: cardBg,

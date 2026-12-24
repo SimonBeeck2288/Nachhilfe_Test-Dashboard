@@ -16,6 +16,7 @@ import type { AiPromptContext, PromptMode } from '../utils/aiPromptGenerator';
 import { getStudentRoster } from '../utils/studentRoster';
 import { useTestSession } from '../context/TestSessionContext';
 import { focusAndPlaceCursorAtEnd } from '../utils/focusHelper';
+import { evaluateMathAnswer, evaluateEnglishAnswer } from '../utils/evaluation';
 import FloatingCalculator from './FloatingCalculator';
 
 
@@ -58,27 +59,15 @@ const OwlMascotIcon: React.FC<{ size?: number }> = ({ size = 48 }) => (
 export function checkAnswerCorrect(userAns: string, exercise: GeneratedExerciseItem): boolean {
   if (!userAns || !userAns.trim()) return false;
 
+  if (exercise.subject === 'math') {
+    return evaluateMathAnswer(userAns, exercise.correctAnswer);
+  }
+
   const normUser = userAns.trim().toLowerCase().replace(/\s+/g, ' ');
   const normCorrect = exercise.correctAnswer.trim().toLowerCase().replace(/\s+/g, ' ');
-
   if (normUser === normCorrect) return true;
 
-  // Numeric equivalence check (e.g. 5,0 vs 5.0 or 5)
-  const numUser = parseFloat(normUser.replace(',', '.'));
-  const numCorrect = parseFloat(normCorrect.replace(',', '.'));
-  if (!isNaN(numUser) && !isNaN(numCorrect) && Math.abs(numUser - numCorrect) < 0.001) {
-    return true;
-  }
-
-  // Fraction equivalence check (e.g. "2/4" vs "1/2" or "0,5" or "0.5")
-  if (normUser.includes('/') && !isNaN(numCorrect)) {
-    const [num, den] = normUser.split('/').map((s) => parseFloat(s.trim()));
-    if (!isNaN(num) && !isNaN(den) && den !== 0 && Math.abs(num / den - numCorrect) < 0.001) {
-      return true;
-    }
-  }
-
-  return false;
+  return evaluateEnglishAnswer(userAns, exercise.correctAnswer);
 }
 
 export function formatTime(seconds: number): string {
@@ -124,6 +113,7 @@ export const PracticeSessionView: React.FC<PracticeSessionViewProps> = ({
   const [customInput, setCustomInput] = useState<string>('');
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+  const [revealSolutionOnWrong, setRevealSolutionOnWrong] = useState(false);
   const [showMascotTip, setShowMascotTip] = useState(false);
   const [userAnswers, setUserAnswers] = useState<Record<string, { answer: string; isCorrect: boolean }>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -220,6 +210,7 @@ export const PracticeSessionView: React.FC<PracticeSessionViewProps> = ({
       setCustomInput('');
       setIsAnswerSubmitted(false);
       setIsCorrect(null);
+      setRevealSolutionOnWrong(false);
       setShowMascotTip(false);
     } else {
       setIsCompleted(true);
@@ -233,6 +224,7 @@ export const PracticeSessionView: React.FC<PracticeSessionViewProps> = ({
     setCustomInput('');
     setIsAnswerSubmitted(false);
     setIsCorrect(null);
+    setRevealSolutionOnWrong(false);
     setShowMascotTip(false);
     setUserAnswers({});
     setElapsedSeconds(0);
@@ -671,7 +663,7 @@ export const PracticeSessionView: React.FC<PracticeSessionViewProps> = ({
 
                 if (isAnswerSubmitted) {
                   const isOptionCorrect = checkAnswerCorrect(option, currentExercise);
-                  if (isOptionCorrect) {
+                  if ((isCorrect || revealSolutionOnWrong) && isOptionCorrect) {
                     optionBg = '#DCFCE7';
                     optionBorder = '2px solid #16A34A';
                     optionTextColor = '#14532D';
@@ -874,15 +866,44 @@ export const PracticeSessionView: React.FC<PracticeSessionViewProps> = ({
               </h4>
             </div>
 
-            {!isCorrect && (
-              <div style={{ fontSize: '0.9rem', color: '#7F1D1D' }}>
-                Richtige Antwort: <strong style={{ color: '#15803D' }}>{currentExercise.correctAnswer}</strong>
+            {isCorrect ? (
+              <div style={{ fontSize: '0.88rem', color: '#14532D', lineHeight: 1.45 }}>
+                💡 <strong>Erklärung:</strong> {currentExercise.explanation}
+              </div>
+            ) : revealSolutionOnWrong ? (
+              <>
+                <div style={{ fontSize: '0.9rem', color: '#7F1D1D' }}>
+                  Richtige Antwort: <strong style={{ color: '#15803D' }}>{currentExercise.correctAnswer}</strong>
+                </div>
+                <div style={{ fontSize: '0.88rem', color: '#7F1D1D', lineHeight: 1.45 }}>
+                  💡 <strong>Erklärung:</strong> {currentExercise.explanation}
+                </div>
+              </>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-start' }}>
+                <div style={{ fontSize: '0.88rem', color: '#7F1D1D', lineHeight: 1.45 }}>
+                  💡 <strong>Tipp:</strong>{' '}
+                  {currentExercise.mascotTip || 'Lies die Aufgabe noch einmal genau durch und probier es mit dem KI-Tutor.'}
+                </div>
+                <button
+                  type="button"
+                  data-testid="practice-reveal-solution-btn"
+                  onClick={() => setRevealSolutionOnWrong(true)}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #FCA5A5',
+                    color: '#991B1B',
+                    padding: '0.35rem 0.75rem',
+                    borderRadius: '8px',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Lösung &amp; Erklärung anzeigen
+                </button>
               </div>
             )}
-
-            <div style={{ fontSize: '0.88rem', color: isCorrect ? '#14532D' : '#7F1D1D', lineHeight: 1.45 }}>
-              💡 <strong>Erklärung:</strong> {currentExercise.explanation}
-            </div>
 
             {/* Actions: AI Tutor Gem Launcher & Next Question Navigation */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>

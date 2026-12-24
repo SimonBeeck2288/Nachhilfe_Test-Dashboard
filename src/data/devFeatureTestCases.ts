@@ -704,6 +704,96 @@ export const DEV_FEATURE_TEST_CASES: FeatureTestCase[] = [
     ],
     status: 'untested',
   },
+  {
+    id: 'FT-VICERECAP-01',
+    title: 'Vice City: Sequential District Unlocking & „Weißt du noch?“ Recap Gate',
+    description:
+      'Prevents cross-chapter Tier-1 minute farming by locking Districts 2–8 behind the previous district Boss and requiring a crisp 3-question „Weißt du noch?“ Tier-2 Recap Gate (abstract diagrams, zero spoilers, >= 2/3 to pass, one-time Respect XP + +2 Min bonus, 0 Min on fail/replay), with Coach Override and legacy-save preservation.',
+    date: '2026-12-24',
+    version: 'v1.9',
+    category: 'gamification',
+    targetRoute: '/pythagoras',
+    targetComponent: 'DistrictRecapArena',
+    statePreset: {
+      studentProfile: {
+        name: 'Test Recap Gate Spieler',
+      },
+    },
+    interactiveSteps: [
+      {
+        stepNumber: 1,
+        instruction: 'Open /pythagoras with a fresh player profile and click District 2 (Coral Keys) on the map strip.',
+        expectedObservation: 'Districts 2–8 display a lock badge; District 2 shows the lock banner pointing back to District 1 Boss and disables all mission start buttons.',
+      },
+      {
+        stepNumber: 2,
+        instruction: 'Defeat the Boss of District 1 (Ocean Beach) and return to the board.',
+        expectedObservation: 'District 2 transitions to RECAP status, Hero card promotes „Weißt du noch? starten“, and clicking it opens the 3-question Tier-2 recap arena.',
+      },
+      {
+        stepNumber: 3,
+        instruction: 'Answer one question wrong and verify no solution is revealed and diagrams remain abstract; fail with < 2/3.',
+        expectedObservation: 'Wrong feedback shows only strategy tip without the exact answer; failing awards 0 Min (practice-only BreakdownMinigame) and keeps District 2 gated.',
+      },
+      {
+        stepNumber: 4,
+        instruction: 'Retry and pass with >= 2/3; then check Coach Vault Drawer override toggles.',
+        expectedObservation: 'Passing permanently unlocks District 2 with one-time Respect XP and +2 Min (weekly curve); Coach can manually toggle unlock state for Districts 2–8.',
+      },
+    ],
+    acceptanceCriteria: [
+      { id: 'AC-VCR-01', text: 'District 1 is always open; Districts 2–8 stay locked until the previous district Boss is defeated, legacy progress exists, previous district was fast-tracked, or Coach unlocks it.', completed: false },
+      { id: 'AC-VCR-02', text: 'Recap pulls 3 distinct Tier-2 questions from the previous district with unique per-slot IDs, abstract diagrams, and zero solution spoilers.', completed: false },
+      { id: 'AC-VCR-03', text: 'Passing (>= 2/3) permanently unlocks the district with one-time +2 Min (weekly curve) and Respect XP; failing or replaying yields 0 Min.', completed: false },
+      { id: 'AC-VCR-04', text: 'CoachVaultDrawer provides per-district unlock override toggles for Districts 2–8.', completed: false },
+    ],
+    status: 'untested',
+  },
+  {
+    id: 'FT-VICEDAILY-01',
+    title: 'Vice City: Tagesmission — Spaced Repetition (1-3-7-14-30) & FOMO-Kadenz-Bonus',
+    description:
+      'Motivates learners to review prior days’ missions via a prominent Hot-Recall Tagesmission hero card with live midnight countdown, un-damped FOMO cadence multipliers (200% / 150% / 100% / 75%), adaptive 2-question checks on highest passed tier with instant speed bonuses, FSRS-style partial drop on mistakes, Tier-1 crash reset to 1 day, and Coach +1d/+3d time-travel testing controls.',
+    date: '2026-12-24',
+    version: 'v2.0',
+    category: 'gamification',
+    targetRoute: '/pythagoras',
+    targetComponent: 'DailyMissionArena',
+    statePreset: {
+      studentProfile: {
+        name: 'Test Tagesmission Spieler',
+      },
+    },
+    interactiveSteps: [
+      {
+        stepNumber: 1,
+        instruction: 'Open /pythagoras with a fresh profile and pass one regular mission (e.g., py-01).',
+        expectedObservation: 'The teaser updates to „Gedächtnis-Tresor gesichert“ showing the next due Tagesmission in 1 day (1T-Check).',
+      },
+      {
+        stepNumber: 2,
+        instruction: 'Open CoachVaultDrawer, unlock it, and click „+1 Tag“ under „Tagesmission & Zeitreise (Test)“.',
+        expectedObservation: 'The prominent DailyMissionHeroCard appears at the top with live HH:MM:SS countdown, 200% LOOT badge, OHNE WOCHEN-DÄMPFUNG badge, Jackpot preview, and tomorrow’s drop-off warning (200% → 150%).',
+      },
+      {
+        stepNumber: 3,
+        instruction: 'Click „TAGESMISSION STARTEN“ and solve both questions on the highest passed tier quickly.',
+        expectedObservation: 'Instant-Treffer bonus banner awards un-damped minutes + speed bonus + Respect XP immediately, advancing interval 1T → 3T.',
+      },
+      {
+        stepNumber: 4,
+        instruction: 'Click „+3 Tage“ on a higher-interval topic, deliberately answer wrong once on Tier >= 2, verify zero spoilers & abstract diagram, then recover on the lowered tier.',
+        expectedObservation: 'No exact answer is revealed on wrong feedback, diagrams remain abstract on Tier >= 2, topic drops down one tier until 1 answer is correct, and interval drops by 1 stage (partial FSRS drop; resets to 1T only if crashing on Tier 1).',
+      },
+    ],
+    acceptanceCriteria: [
+      { id: 'AC-VCD-01', text: 'FOMO cadence curve maps 0 overdue days -> 200%, 1 -> 150%, 2 -> 100%, 3+ -> 75% with zero weekly-curve attenuation.', completed: false },
+      { id: 'AC-VCD-02', text: 'Interval ladder follows 1->3->7->14->30 days (staying in 30-day long-term maintenance); mistakes apply 1-stage partial drop, and Tier-1 failure resets to 1 day.', completed: false },
+      { id: 'AC-VCD-03', text: 'DailyMissionHeroCard displays live countdown, tomorrow-loss warning, Jackpot totals, due topic chips, and disables animations under Calm FX.', completed: false },
+      { id: 'AC-VCD-04', text: 'DailyMissionArena runs all due topics with zero topic limit, starts at highest passed tier, grants instant bonus when fast 2/2, reveals zero solution spoilers on wrong answers, and keeps Tier 2–4 diagrams abstract.', completed: false },
+    ],
+    status: 'untested',
+  },
 ];
 
 export function getFeatureTestCaseById(id: string): FeatureTestCase | undefined {

@@ -18,6 +18,7 @@ interface MicroQuestionCardProps {
   showTimer?: boolean;
   onAnswered: (isCorrect: boolean, userAnswer: string, meta: MicroAnsweredMeta) => void;
   showHintButton?: boolean;
+  abstractVisualAid?: boolean;
 }
 
 export const MicroQuestionCard: React.FC<MicroQuestionCardProps> = ({
@@ -27,6 +28,7 @@ export const MicroQuestionCard: React.FC<MicroQuestionCardProps> = ({
   showTimer = true,
   onAnswered,
   showHintButton = true,
+  abstractVisualAid = false,
 }) => {
   const [inputValue, setInputValue] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -224,7 +226,9 @@ export const MicroQuestionCard: React.FC<MicroQuestionCardProps> = ({
       </h2>
 
       {/* Visual Aid */}
-      {question.visualAid && <VisualAidRenderer aid={question.visualAid} />}
+      {question.visualAid && (
+        <VisualAidRenderer aid={question.visualAid} abstractMode={abstractVisualAid} />
+      )}
 
       {/* Answer Area */}
       {question.inputMode === 'choice' && question.options ? (
@@ -243,7 +247,7 @@ export const MicroQuestionCard: React.FC<MicroQuestionCardProps> = ({
             let color = '#0F172A';
 
             if (submitted && immediateFeedback) {
-              if (isRightOption) {
+              if (wasCorrect && isRightOption) {
                 bg = '#ECFDF5';
                 border = '2px solid #10B981';
                 color = '#065F46';
@@ -421,7 +425,7 @@ export const MicroQuestionCard: React.FC<MicroQuestionCardProps> = ({
                   ? wasFluent
                     ? 'Richtig & schön flüssig!'
                     : 'Richtig gerechnet! Noch etwas Tempo üben.'
-                  : `Noch nicht ganz – richtig ist ${question.correctAnswer}. Kein Problem!`}
+                  : 'Noch nicht ganz — schau dir den Rechenweg an und probier die nächste Aufgabe!'}
               </strong>
             </div>
             <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#475569' }}>

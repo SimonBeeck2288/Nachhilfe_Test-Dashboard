@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Compass, Vault } from 'lucide-react';
 import { useTestSession } from '../context/TestSessionContext';
@@ -14,16 +14,27 @@ import { PYTHAGORAS_STEPS } from '../microsteps/pythagorasCurriculum';
 import type { MicroQuestion } from '../microsteps/types';
 import { getDistrictForStep, getViceMissionMeta } from '../pythagoras/viceCityData';
 import {
+  coachResetDebugDays,
+  coachShiftDebugDays,
+  getDailyRecallSummary,
+  getEffectiveNow,
+  recordDailyRecallTopicOutcome,
+} from '../pythagoras/viceCityDailyEngine';
+import {
   applyFastTrackCalibration,
   awardBossRecoveryMinutes,
   awardBreakdownBonus,
   coachAdjustVault,
+  coachToggleDistrictUnlocked,
   coachToggleMissionCleared,
   commitBossEntry,
   evaluateBossRun,
+  evaluateDistrictRecap,
   evaluateMissionRun,
   generateDistrictBossQuestions,
+  generateDistrictRecapQuestions,
   generateMissionRunQuestions,
+  getDistrictAccessStatus,
   getMissionTier,
   getNextRecommendedAction,
   getNextRecommendedStepId,
@@ -38,6 +49,8 @@ import {
 } from '../pythagoras/viceCityStorage';
 import type {
   BossEquipmentId,
+  DailyRecallTopicReport,
+  DueDailyTopic,
   MissionTier,
   NextRecommendedAction,
   ViceCityGameState,
@@ -46,6 +59,8 @@ import type {
 import { ViceCityHud } from '../components/pythagoras/ViceCityHud';
 import { DistrictMissionBoard } from '../components/pythagoras/DistrictMissionBoard';
 import { BossLoadoutScreen } from '../components/pythagoras/BossLoadoutScreen';
+import { DailyMissionArena } from '../components/pythagoras/DailyMissionArena';
+import { DistrictRecapArena } from '../components/pythagoras/DistrictRecapArena';
 import { HeistRunArena } from '../components/pythagoras/HeistRunArena';
 import { CoachVaultDrawer } from '../components/pythagoras/CoachVaultDrawer';
 import { KiCoachChatModal } from '../components/pythagoras/KiCoachChatModal';
@@ -58,6 +73,8 @@ type ViceView =
   | { kind: 'board' }
   | { kind: 'mission'; stepId: string; districtId: ViceDistrictId; tier: MissionTier; questions: MicroQuestion[]; runKey: number }
   | { kind: 'boss_prep'; districtId: ViceDistrictId }
+  | { kind: 'recap'; districtId: ViceDistrictId; questions: MicroQuestion[]; runKey: number }
+  | { kind: 'daily_mission'; dueTopics: DueDailyTopic[]; runKey: number }
   | {
       kind: 'boss';
       districtId: ViceDistrictId;
@@ -70,7 +87,9 @@ type ViceView =
   | { kind: 'calibration'; placement: PlacementState; questionStartMs: number; bonusAwarded?: number };
 
 function getDistrictIdForAction(action: NextRecommendedAction): ViceDistrictId {
-  return action.kind === 'boss' ? action.districtId : getDistrictForStep(action.stepId).id;
+  return action.kind === 'boss' || action.kind === 'recap'
+    ? action.districtId
+    : getDistrictForStep(action.stepId).id;
 }
 
 const ViceCityPythagorasPage: React.FC = () => {
@@ -83,6 +102,10 @@ const ViceCityPythagorasPage: React.FC = () => {
   const [gameState, setGameState] = useState<ViceCityGameState>(() =>
     loadViceCityState(activeStudentId, activeStudentName, defaultCalmFx)
   );
+  const gameStateRef = useRef<ViceCityGameState>(gameState);
+  useEffect(() => {
+    gameStateRef.current = gameState;
+  }, [gameState]);
   const [selectedDistrictId, setSelectedDistrictId] = useState<ViceDistrictId>(() =>
     getDistrictIdForAction(
       getNextRecommendedAction(loadViceCityState(activeStudentId, activeStudentName, defaultCalmFx))
@@ -114,16 +137,45 @@ const ViceCityPythagorasPage: React.FC = () => {
     });
   }, [setAccessibilitySettings]);
 
+  const handleStartRecap = useCallback(
+    (districtId: ViceDistrictId) => {
+      const seed = (gameState.completedDistrictRecaps?.[districtId]?.attempts ?? 0) * 3 + (Date.now() % 7);
+      const questions = generateDistrictRecapQuestions(districtId, seed);
+      setSelectedDistrictId(districtId);
+      setView({ kind: 'recap', districtId, questions, runKey: Date.now() });
+    },
+    [gameState]
+  );
+
+  const handleCompleteRecap = useCallback(
+    (districtId: ViceDistrictId, correctCount: number, totalCount: number) => {
+      const outcome = evaluateDistrictRecap(gameState, districtId, correctCount, totalCount);
+      const saved = saveViceCityState(outcome.updatedState);
+      setGameState(saved);
+      return { ...outcome, updatedState: saved };
+    },
+    [gameState]
+  );
+
   const handleStartMission = useCallback(
     (stepId: string) => {
       const district = getDistrictForStep(stepId);
+      const access = getDistrictAccessStatus(gameState, district.id);
+      if (access === 'recap_required') {
+        handleStartRecap(district.id);
+        return;
+      }
+      if (access === 'locked') {
+        setSelectedDistrictId(district.id);
+        return;
+      }
       const tier = getMissionTier(gameState, stepId);
       const seed = (gameState.clearedMissions[stepId]?.attempts ?? 0) * 4 + (Date.now() % 11);
       const questions = generateMissionRunQuestions(stepId, seed, tier);
       setSelectedDistrictId(district.id);
       setView({ kind: 'mission', stepId, districtId: district.id, tier, questions, runKey: Date.now() });
     },
-    [gameState]
+    [gameState, handleStartRecap]
   );
 
   const handleStartBoss = useCallback((districtId: ViceDistrictId) => {
@@ -197,7 +249,8 @@ const ViceCityPythagorasPage: React.FC = () => {
         correctCount,
         totalCount,
         maxCombo,
-        totalActiveSeconds
+        totalActiveSeconds,
+        getEffectiveNow(gameState)
       );
       const nowIso = new Date().toISOString();
       const codename = getViceMissionMeta(stepId).codename;
@@ -313,6 +366,59 @@ const ViceCityPythagorasPage: React.FC = () => {
     [gameState]
   );
 
+  const handleToggleDistrictUnlock = useCallback(
+    (districtId: ViceDistrictId) => {
+      const updated = coachToggleDistrictUnlocked(gameState, districtId);
+      setGameState(saveViceCityState(updated));
+    },
+    [gameState]
+  );
+
+  const handleStartDailyMission = useCallback(() => {
+    const summary = getDailyRecallSummary(gameStateRef.current);
+    if (summary.dueTopics.length === 0) return;
+    setView({
+      kind: 'daily_mission',
+      dueTopics: summary.dueTopics,
+      runKey: Date.now(),
+    });
+  }, []);
+
+  const handleCompleteDailyTopic = useCallback(
+    (input: {
+      stepId: string;
+      startingTier: MissionTier;
+      resolvedTier: MissionTier;
+      cleanFirstTry: boolean;
+      wasFast: boolean;
+      droppedToTier1AndFailed: boolean;
+    }): DailyRecallTopicReport => {
+      const { report, updatedState } = recordDailyRecallTopicOutcome(
+        gameStateRef.current,
+        input
+      );
+      const saved = saveViceCityState(updatedState);
+      gameStateRef.current = saved;
+      setGameState(saved);
+      return report;
+    },
+    []
+  );
+
+  const handleShiftDebugDays = useCallback((deltaDays: number) => {
+    const updated = coachShiftDebugDays(gameStateRef.current, deltaDays);
+    const saved = saveViceCityState(updated);
+    gameStateRef.current = saved;
+    setGameState(saved);
+  }, []);
+
+  const handleResetDebugDays = useCallback(() => {
+    const updated = coachResetDebugDays(gameStateRef.current);
+    const saved = saveViceCityState(updated);
+    gameStateRef.current = saved;
+    setGameState(saved);
+  }, []);
+
   const handleResetGame = useCallback(() => {
     const fresh = resetViceCityState(activeStudentId, activeStudentName, gameState.calmFx);
     setGameState(fresh);
@@ -343,6 +449,36 @@ const ViceCityPythagorasPage: React.FC = () => {
             onSelectDistrict={setSelectedDistrictId}
             onStartMission={handleStartMission}
             onStartBoss={handleStartBoss}
+            onStartRecap={handleStartRecap}
+            onStartDailyMission={handleStartDailyMission}
+          />
+        )}
+
+        {view.kind === 'daily_mission' && (
+          <DailyMissionArena
+            key={view.runKey}
+            dueTopics={view.dueTopics}
+            studentName={activeStudentName}
+            calmFx={gameState.calmFx}
+            onCompleteTopic={handleCompleteDailyTopic}
+            onBackToBoard={() => setView({ kind: 'board' })}
+          />
+        )}
+
+        {view.kind === 'recap' && (
+          <DistrictRecapArena
+            key={view.runKey}
+            targetDistrictId={view.districtId}
+            questions={view.questions}
+            studentName={activeStudentName}
+            calmFx={gameState.calmFx}
+            onCompleteRecap={handleCompleteRecap}
+            onEnterDistrict={(dId) => {
+              setSelectedDistrictId(dId);
+              setView({ kind: 'board' });
+            }}
+            onRetryRecap={handleStartRecap}
+            onBackToBoard={() => setView({ kind: 'board' })}
           />
         )}
 
@@ -390,6 +526,8 @@ const ViceCityPythagorasPage: React.FC = () => {
               const nextAction = getNextRecommendedAction(gameState);
               if (nextAction.kind === 'boss') {
                 handleStartBoss(nextAction.districtId);
+              } else if (nextAction.kind === 'recap') {
+                handleStartRecap(nextAction.districtId);
               } else {
                 handleStartMission(nextAction.stepId);
               }
@@ -426,7 +564,11 @@ const ViceCityPythagorasPage: React.FC = () => {
                 </h2>
 
                 {view.placement.currentQuestion.visualAid && (
-                  <VisualAidRenderer aid={view.placement.currentQuestion.visualAid} theme="vice" />
+                  <VisualAidRenderer
+                    aid={view.placement.currentQuestion.visualAid}
+                    theme="vice"
+                    abstractMode={true}
+                  />
                 )}
 
                 {view.placement.currentQuestion.inputMode === 'choice' && view.placement.currentQuestion.options ? (
@@ -548,6 +690,9 @@ const ViceCityPythagorasPage: React.FC = () => {
         onRedeemMinutes={handleRedeemMinutes}
         onAdjustVault={handleAdjustVault}
         onToggleMission={handleToggleMission}
+        onToggleDistrictUnlock={handleToggleDistrictUnlock}
+        onShiftDebugDays={handleShiftDebugDays}
+        onResetDebugDays={handleResetDebugDays}
         onResetGame={handleResetGame}
       />
 

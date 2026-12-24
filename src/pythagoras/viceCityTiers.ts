@@ -444,10 +444,10 @@ export function generateTieredMissionQuestions(
           { prompt: '0,5 − 2,0 = ?', ans: -1.5, hint: 'Erst 0,5 bis zur 0, dann noch 1,5 ins Minus.' },
         ],
         3: [
-          { prompt: '-1,5 + (-0,5) = ?', ans: -2, hint: '1,50 € Schulden + 0,50 € Schulden = 2,00 € Schulden.' },
+          { prompt: '-1,5 + (-0,5) = ?', ans: -2, hint: '1,50 € Schulden plus 0,50 € Schulden: erst zusammenzählen, dann Minus davor.' },
           { prompt: '-2,0 + (-1,5) = ?', ans: -3.5, hint: 'Beides Schulden: zusammenzählen und Minus davor.' },
-          { prompt: '-0,5 + (-2,5) = ?', ans: -3, hint: '0,50 € + 2,50 € = 3,00 € Schulden.' },
-          { prompt: '-1,2 + (-0,8) = ?', ans: -2, hint: '1,20 € + 0,80 € = 2,00 € Schulden.' },
+          { prompt: '-0,5 + (-2,5) = ?', ans: -3, hint: '0,50 € Schulden plus 2,50 € Schulden: erst zusammenzählen, dann Minus davor.' },
+          { prompt: '-1,2 + (-0,8) = ?', ans: -2, hint: '1,20 € Schulden plus 0,80 € Schulden: erst zusammenzählen, dann Minus davor.' },
         ],
         4: [
           { prompt: '1,2 − 3,2 = ?', ans: -2, hint: 'Erst 1,2 bis zur 0, dann noch 2,0 ins Minus.' },

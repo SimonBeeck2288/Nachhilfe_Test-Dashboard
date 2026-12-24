@@ -81,5 +81,14 @@ describe('Tolerant Evaluation suite', () => {
       expect(evaluateMathAnswer('1/2', ['0.5', '2/4'])).toBe(true);
       expect(evaluateMathAnswer('3/4', ['0.5', '2/4'])).toBe(false);
     });
+
+    it('normalizes Unicode minus signs and Euro currency units', () => {
+      expect(evaluateMathAnswer('−5', '-5')).toBe(true);
+      expect(evaluateMathAnswer('–2,5', '-2.5')).toBe(true);
+      expect(evaluateMathAnswer('3,50 €', '3,5')).toBe(true);
+      expect(evaluateMathAnswer('€ 3,50', '3.5')).toBe(true);
+      expect(evaluateMathAnswer('3,50 Euro', '3,5')).toBe(true);
+      expect(evaluateMathAnswer('27abc', '27')).toBe(false);
+    });
   });
 });

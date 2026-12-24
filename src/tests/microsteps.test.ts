@@ -1,4 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import React from 'react';
+import { render, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { VisualAidRenderer } from '../components/microsteps/VisualAidRenderer';
+import { MicroQuestionCard } from '../components/microsteps/MicroQuestionCard';
 import { MICRO_STAGES, MICRO_STEPS, getMicroStepById, getNextMicroStep } from '../microsteps/curriculum';
 import { PYTHAGORAS_STAGES, PYTHAGORAS_STEPS } from '../microsteps/pythagorasCurriculum';
 import { DEFAULT_GOAL_ID, getGoalById } from '../microsteps/goals';
@@ -56,6 +60,49 @@ describe('MicroSteps Curriculum (Grundlagen bis ESA)', () => {
     expect(isMicroAnswerCorrect(q, '3.8')).toBe(true);
     expect(isMicroAnswerCorrect(q, ' 3,8 € ')).toBe(true);
     expect(isMicroAnswerCorrect(q, '3,9')).toBe(false);
+  });
+
+  it('keeps ESA hints spoiler-free, avoids number_line destination arcs, and hides solutions on wrong MicroQuestionCard attempts', () => {
+    // 1. ESA hints for ms-26, ms-29, ms-30 do not leak final answers
+    const ms26 = getMicroStepById('ms-26')!;
+    expect(ms26.generateQuestion(1).hint).not.toContain('zusammen 4');
+    expect(ms26.generateQuestion(3).hint).not.toContain('6,00 €');
+    expect(ms26.generateQuestion(4).hint).not.toContain('1,30 €');
+    expect(getMicroStepById('ms-29')!.generateQuestion(5).hint).not.toContain('sind genau 25');
+    expect(getMicroStepById('ms-30')!.generateQuestion(0).hint).not.toContain('= 3 €');
+
+    // 2. number_line jump uses short direction arrow without dashed destination arc
+    const nl = render(
+      React.createElement(VisualAidRenderer, {
+        aid: { type: 'number_line', min: -8, max: 8, jumpFrom: -3, jumpBy: 5, unit: '°C' },
+      })
+    );
+    expect(nl.getByTestId('number-line-direction')).toBeTruthy();
+    expect(nl.container.querySelector('path[stroke-dasharray]')).toBeNull();
+    cleanup();
+
+    // 3. MicroQuestionCard does not reveal answer text or green unchosen choice on wrong answer
+    const qChoice = {
+      id: 'mq-anti-spoiler',
+      stepId: 'py-01',
+      prompt: 'Welche Zahl ist am größten: 3, 8 oder 5?',
+      inputMode: 'choice' as const,
+      options: ['3', '8', '5'],
+      correctAnswer: '8',
+      hint: 'Vergleiche zuerst die vorderste Stelle.',
+    };
+    const card = render(
+      React.createElement(MicroQuestionCard, {
+        question: qChoice,
+        immediateFeedback: true,
+        onAnswered: vi.fn(),
+      })
+    );
+    fireEvent.click(card.getByRole('button', { name: /^1\s*3$/ }));
+    expect(card.container.textContent).not.toContain('richtig ist 8');
+    const correctBtn = card.getByRole('button', { name: /^2\s*8$/ });
+    expect(correctBtn.getAttribute('style') ?? '').not.toMatch(/#ecfdf5|rgb\(236,\s*253,\s*245\)/i);
+    cleanup();
   });
 });
 

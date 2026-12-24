@@ -339,6 +339,7 @@ export const BossLoadoutScreen: React.FC<BossLoadoutScreenProps> = ({
             <ViceMissionScene
               question={currentQ}
               stepId={currentQ.stepId}
+              tier={2}
               isSolved={activePrep.lastCorrect !== null}
               isCorrect={Boolean(activePrep.lastCorrect)}
             />
@@ -346,7 +347,7 @@ export const BossLoadoutScreen: React.FC<BossLoadoutScreenProps> = ({
             {currentQ.inputMode === 'choice' && currentQ.options ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.65rem' }}>
                 {currentQ.options.map((opt, idx) => {
-                  const isCorrectOpt = activePrep.lastCorrect !== null && opt === currentQ.correctAnswer;
+                  const isCorrectOpt = activePrep.lastCorrect === true && opt === currentQ.correctAnswer;
                   const isWrongSelected =
                     activePrep.lastCorrect === false && activePrep.lastAnswer === opt;
                   return (
@@ -460,7 +461,7 @@ export const BossLoadoutScreen: React.FC<BossLoadoutScreenProps> = ({
                   ) : (
                     <>
                       <strong style={{ color: '#FFB800' }}>
-                        Lösung: {currentQ.correctAnswer}.{' '}
+                        Noch nicht ganz.{' '}
                       </strong>
                       <span>{currentQ.hint || missionMeta.proTip}</span>
                     </>

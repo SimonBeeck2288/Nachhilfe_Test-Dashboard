@@ -1,5 +1,6 @@
 import type { MicroQuestion } from '../microsteps/types';
 import { getDistrictById, getDistrictForStep, VICE_DISTRICTS } from './viceCityData';
+import { upsertSpacedRepetitionOnMissionPass } from './viceCityDailyEngine';
 import {
   ALL_VICE_STEP_IDS,
   generateTieredMissionQuestions,
@@ -10,12 +11,15 @@ import type {
   BossEquipmentItem,
   BossRunOutcome,
   BossWagerBounds,
+  DistrictAccessStatus,
+  DistrictRecapOutcome,
   MissionRunOutcome,
   MissionTier,
   NextRecommendedAction,
   VaultTransaction,
   VaultTransactionType,
   ViceCityGameState,
+  ViceDistrict,
   ViceDistrictId,
 } from './viceCityTypes';
 
@@ -23,6 +27,9 @@ export const MISSION_RUN_LENGTH = 4;
 export const MISSION_PASS_THRESHOLD = 3;
 export const BOSS_RUN_LENGTH = 6;
 export const BOSS_PASS_THRESHOLD = 4;
+export const RECAP_RUN_LENGTH = 3;
+export const RECAP_PASS_THRESHOLD = 2;
+export const RECAP_BONUS_MINUTES = 2;
 
 export const BOSS_EQUIPMENT_CATALOG: BossEquipmentItem[] = [
   {
@@ -178,7 +185,12 @@ export function generateDistrictBossQuestions(
   for (let i = 0; i < BOSS_RUN_LENGTH; i++) {
     const stepId = district.stepIds[i % district.stepIds.length];
     const [q] = generateTieredMissionQuestions(stepId, tier, seedOffset + i + 1, 1);
-    questions.push(q);
+    if (q) {
+      questions.push({
+        ...q,
+        id: `boss-${districtId}-${i}-${q.id}`,
+      });
+    }
   }
   return questions;
 }
@@ -285,6 +297,7 @@ export function evaluateMissionRun(
   const totalLootMinutes = earnedMinutes + cleanSweepMinutes;
 
   const updatedCleared = { ...state.clearedMissions };
+  let updatedSpacedRepetition = state.spacedRepetition;
   if (passed) {
     updatedCleared[stepId] = {
       stepId,
@@ -294,6 +307,12 @@ export function evaluateMissionRun(
       attempts: (existing?.attempts ?? 0) + 1,
       clearedAt: existing?.clearedAt ?? now.toISOString(),
     };
+    updatedSpacedRepetition = upsertSpacedRepetitionOnMissionPass(
+      state,
+      stepId,
+      currentTier,
+      now
+    );
   }
 
   const updatedState: ViceCityGameState = {
@@ -303,6 +322,7 @@ export function evaluateMissionRun(
     respectXp: state.respectXp + respectEarned,
     bestCombo: Math.max(state.bestCombo, maxCombo),
     clearedMissions: updatedCleared,
+    ...(updatedSpacedRepetition ? { spacedRepetition: updatedSpacedRepetition } : {}),
     districtEarnedMinutes: {
       ...(state.districtEarnedMinutes ?? {}),
       [district.id]: (state.districtEarnedMinutes?.[district.id] ?? 0) + totalLootMinutes,
@@ -777,6 +797,202 @@ export function isDistrictBossUnlocked(state: ViceCityGameState, districtId: Vic
   return district.stepIds.every((id) => Boolean(state.clearedMissions[id]));
 }
 
+export function getPreviousDistrict(districtId: ViceDistrictId): ViceDistrict | null {
+  const target = getDistrictById(districtId);
+  return VICE_DISTRICTS.find((d) => d.order === target.order - 1) ?? null;
+}
+
+function hasLegacyProgressAtOrAfterDistrict(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): boolean {
+  const target = getDistrictById(districtId);
+  return VICE_DISTRICTS.some(
+    (d) =>
+      d.order >= target.order &&
+      (Boolean(state.clearedBosses[d.id]) ||
+        d.stepIds.some((stepId) => Boolean(state.clearedMissions[stepId])))
+  );
+}
+
+function isPreviousDistrictFastTracked(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): boolean {
+  const prev = getPreviousDistrict(districtId);
+  if (!prev || prev.stepIds.length === 0) return false;
+  return prev.stepIds.every((id) => Boolean(state.clearedMissions[id]?.fastTracked));
+}
+
+export function getDistrictAccessStatus(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): DistrictAccessStatus {
+  const target = getDistrictById(districtId);
+  if (target.order <= 1) return 'open';
+  if (state.coachUnlockedDistricts?.[districtId]) return 'open';
+  if (state.completedDistrictRecaps?.[districtId]) return 'open';
+  if (hasLegacyProgressAtOrAfterDistrict(state, districtId)) return 'open';
+  if (isPreviousDistrictFastTracked(state, districtId)) return 'open';
+  const prev = getPreviousDistrict(districtId);
+  if (prev && state.clearedBosses[prev.id]) return 'recap_required';
+  return 'locked';
+}
+
+export function isDistrictPlayable(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId
+): boolean {
+  return getDistrictAccessStatus(state, districtId) === 'open';
+}
+
+/**
+ * Generates RECAP_RUN_LENGTH distinct Tier-2 questions from the previous district
+ * for the "Weißt du noch?" Recap Gate before entering `targetDistrictId`.
+ */
+export function generateDistrictRecapQuestions(
+  targetDistrictId: ViceDistrictId,
+  seedOffset = 0
+): MicroQuestion[] {
+  const sourceDistrict = getPreviousDistrict(targetDistrictId) ?? getDistrictById(targetDistrictId);
+  const pool = sourceDistrict.stepIds;
+  if (pool.length === 0) return [];
+
+  const pickedStepIds: string[] = [];
+  const startIdx = Math.abs(seedOffset) % pool.length;
+  const stride = Math.max(1, Math.floor(pool.length / RECAP_RUN_LENGTH));
+
+  for (let i = 0; i < pool.length && pickedStepIds.length < RECAP_RUN_LENGTH; i++) {
+    const candidate = pool[(startIdx + i * stride) % pool.length];
+    if (!pickedStepIds.includes(candidate)) {
+      pickedStepIds.push(candidate);
+    }
+  }
+  for (let i = 0; i < pool.length && pickedStepIds.length < RECAP_RUN_LENGTH; i++) {
+    const candidate = pool[(startIdx + i) % pool.length];
+    if (!pickedStepIds.includes(candidate)) {
+      pickedStepIds.push(candidate);
+    }
+  }
+  while (pickedStepIds.length < RECAP_RUN_LENGTH) {
+    pickedStepIds.push(pool[pickedStepIds.length % pool.length]);
+  }
+
+  return pickedStepIds.map((stepId, idx) => {
+    const q = generateTieredMissionQuestions(stepId, 2, seedOffset + idx * 3, 1)[0];
+    return {
+      ...q,
+      id: `recap-${targetDistrictId}-${idx}-${q.id}`,
+    };
+  });
+}
+
+/**
+ * Evaluates a "Weißt du noch?" Recap Gate run.
+ * - First pass (>= 2/3): permanently unlocks the target district, awards Respect XP + one-time +2 Min (weekly curve).
+ * - Repeat pass: 0 Min, small Respect XP (+15).
+ * - Fail (< 2/3): 0 Min (un-farmable), small effort Respect XP (+10), stays recap_required.
+ */
+export function evaluateDistrictRecap(
+  state: ViceCityGameState,
+  targetDistrictId: ViceDistrictId,
+  correctCount: number,
+  totalCount: number = RECAP_RUN_LENGTH,
+  now: Date = new Date()
+): DistrictRecapOutcome {
+  const district = getDistrictById(targetDistrictId);
+  const safeTotal = Math.max(1, totalCount);
+  const passed = correctCount >= Math.min(RECAP_PASS_THRESHOLD, safeTotal);
+  const existing = state.completedDistrictRecaps?.[targetDistrictId];
+  const isFirstClear = passed && !existing;
+
+  const weeklyBefore = getWeeklyEarnedMinutes(state, now);
+  const weeklyMultiplier = getWeeklyCurveMultiplier(weeklyBefore);
+
+  let earnedMinutes = 0;
+  let respectEarned = 0;
+  const updatedRecaps = { ...(state.completedDistrictRecaps ?? {}) };
+  let transactions = state.transactions;
+
+  if (isFirstClear) {
+    earnedMinutes = applyWeeklyCurve(RECAP_BONUS_MINUTES, weeklyBefore);
+    respectEarned = 60 + correctCount * 15;
+    updatedRecaps[targetDistrictId] = {
+      districtId: targetDistrictId,
+      bestScore: correctCount,
+      attempts: 1,
+      completedAt: now.toISOString(),
+    };
+    transactions = [
+      makeTx(
+        'district_recap',
+        earnedMinutes,
+        `Weißt du noch? Recap: ${district.name} freigeschaltet`,
+        now
+      ),
+      ...transactions,
+    ].slice(0, 80);
+  } else if (passed && existing) {
+    earnedMinutes = 0;
+    respectEarned = 15;
+    updatedRecaps[targetDistrictId] = {
+      ...existing,
+      bestScore: Math.max(existing.bestScore, correctCount),
+      attempts: existing.attempts + 1,
+    };
+  } else {
+    earnedMinutes = 0;
+    respectEarned = 10;
+  }
+
+  const updatedState: ViceCityGameState = {
+    ...state,
+    vaultMinutes: state.vaultMinutes + earnedMinutes,
+    totalEarnedMinutes: state.totalEarnedMinutes + earnedMinutes,
+    respectXp: state.respectXp + respectEarned,
+    completedDistrictRecaps: updatedRecaps,
+    transactions,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    districtId: targetDistrictId,
+    passed,
+    isFirstClear,
+    correctCount,
+    totalCount: safeTotal,
+    earnedMinutes,
+    respectEarned,
+    weeklyMultiplier,
+    updatedState,
+  };
+}
+
+/**
+ * Coach action: Manually toggle a district unlock override (Districts 2-8).
+ */
+export function coachToggleDistrictUnlocked(
+  state: ViceCityGameState,
+  districtId: ViceDistrictId,
+  now: Date = new Date()
+): ViceCityGameState {
+  const district = getDistrictById(districtId);
+  if (district.order <= 1) return state;
+
+  const updated = { ...(state.coachUnlockedDistricts ?? {}) };
+  if (updated[districtId]) {
+    delete updated[districtId];
+  } else {
+    updated[districtId] = true;
+  }
+
+  return {
+    ...state,
+    coachUnlockedDistricts: updated,
+    updatedAt: now.toISOString(),
+  };
+}
+
 /**
  * Returns the first unlocked, unconquered district boss that the player earned through normal play
  * (at least one mission in the district cleared without fast-tracking).
@@ -810,7 +1026,32 @@ export function getNextRecommendedAction(state: ViceCityGameState): NextRecommen
   if (pendingBossId) {
     return { kind: 'boss', districtId: pendingBossId };
   }
-  return { kind: 'mission', stepId: getNextRecommendedStepId(state) };
+  const nextStepId = getNextRecommendedStepId(state);
+  const nextDistrict = getDistrictForStep(nextStepId);
+  const access = getDistrictAccessStatus(state, nextDistrict.id);
+
+  if (access === 'recap_required') {
+    return { kind: 'recap', districtId: nextDistrict.id };
+  }
+
+  if (access === 'locked') {
+    const recapDistrict = VICE_DISTRICTS.find(
+      (d) => getDistrictAccessStatus(state, d.id) === 'recap_required'
+    );
+    if (recapDistrict) {
+      return { kind: 'recap', districtId: recapDistrict.id };
+    }
+    for (const d of VICE_DISTRICTS) {
+      if (getDistrictAccessStatus(state, d.id) === 'open') {
+        const openStep = d.stepIds.find((id) => !state.clearedMissions[id]);
+        if (openStep) {
+          return { kind: 'mission', stepId: openStep };
+        }
+      }
+    }
+  }
+
+  return { kind: 'mission', stepId: nextStepId };
 }
 
 export function getNextRecommendedStepId(state: ViceCityGameState): string {

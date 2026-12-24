@@ -914,6 +914,7 @@ const MicroStepsPage: React.FC = () => {
             immediateFeedback={false}
             showTimer={true}
             showHintButton={false}
+            abstractVisualAid={true}
             onAnswered={handlePlacementAnswer}
           />
         </div>
@@ -1209,6 +1210,7 @@ const MicroStepsPage: React.FC = () => {
             immediateFeedback={false}
             showTimer={true}
             showHintButton={false}
+            abstractVisualAid={true}
             onAnswered={handleCheckInAnswer}
           />
         </div>

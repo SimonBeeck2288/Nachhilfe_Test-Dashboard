@@ -60,6 +60,8 @@ export type VaultTransactionType =
   | 'boss_wager'
   | 'boss_equipment'
   | 'boss_recovery'
+  | 'district_recap'
+  | 'daily_recall'
   | 'calibration'
   | 'redeem'
   | 'coach_adjust';
@@ -106,6 +108,27 @@ export interface BossClearRecord {
   clearedAt: string;
 }
 
+export type DistrictAccessStatus = 'open' | 'recap_required' | 'locked';
+
+export interface DistrictRecapRecord {
+  districtId: ViceDistrictId;
+  bestScore: number;
+  attempts: number;
+  completedAt: string;
+}
+
+export interface DistrictRecapOutcome {
+  districtId: ViceDistrictId;
+  passed: boolean;
+  isFirstClear: boolean;
+  correctCount: number;
+  totalCount: number;
+  earnedMinutes: number;
+  respectEarned: number;
+  weeklyMultiplier: number;
+  updatedState: ViceCityGameState;
+}
+
 export interface RecentMistakeRecord {
   stepId: string;
   codename: string;
@@ -113,6 +136,67 @@ export interface RecentMistakeRecord {
   userAnswer: string;
   correctAnswer: string;
   timestamp: string;
+}
+
+export type SpacedRepetitionIntervalDays = 1 | 3 | 7 | 14 | 30;
+
+export interface SpacedRepetitionRecord {
+  stepId: string;
+  stageIndex: 0 | 1 | 2 | 3 | 4;
+  intervalDays: SpacedRepetitionIntervalDays;
+  lastReviewedDay: string;
+  dueDay: string;
+  highestPassedTier: MissionTier;
+  reviewCount: number;
+  longTermMastered?: boolean;
+}
+
+export interface DueDailyTopic {
+  stepId: string;
+  record: SpacedRepetitionRecord;
+  daysOverdue: number;
+  cadencePercent: 200 | 150 | 100 | 75;
+  nextDayCadencePercent: 150 | 100 | 75;
+  startingTier: MissionTier;
+  maxPotentialMinutes: number;
+  maxPotentialXp: number;
+  instantBonusMinutes: number;
+  instantBonusXp: number;
+  nextDayLossMinutes: number;
+}
+
+export interface DailyRecallSummary {
+  todayKey: string;
+  dueTopics: DueDailyTopic[];
+  nextUpcomingTopic: {
+    stepId: string;
+    dueDay: string;
+    daysUntilDue: number;
+    intervalDays: SpacedRepetitionIntervalDays;
+  } | null;
+  totalTrackedCount: number;
+  longTermMasteredCount: number;
+  headlineCadencePercent: 200 | 150 | 100 | 75;
+  totalMaxMinutes: number;
+  totalMaxXp: number;
+  nextDayDropMinutes: number;
+}
+
+export interface DailyRecallTopicReport {
+  stepId: string;
+  startingTier: MissionTier;
+  resolvedTier: MissionTier;
+  cleanFirstTry: boolean;
+  wasFast: boolean;
+  droppedToTier1AndFailed: boolean;
+  daysOverdue: number;
+  cadencePercent: 200 | 150 | 100 | 75;
+  prevIntervalDays: SpacedRepetitionIntervalDays;
+  nextIntervalDays: SpacedRepetitionIntervalDays;
+  longTermMastered: boolean;
+  earnedMinutes: number;
+  instantBonusMinutes: number;
+  respectEarned: number;
 }
 
 export interface ViceCityGameState {
@@ -125,6 +209,11 @@ export interface ViceCityGameState {
   bestCombo: number;
   clearedMissions: Record<string, MissionClearRecord>;
   clearedBosses: Record<string, BossClearRecord>;
+  completedDistrictRecaps?: Record<string, DistrictRecapRecord>;
+  coachUnlockedDistricts?: Record<string, boolean>;
+  spacedRepetition?: Record<string, SpacedRepetitionRecord>;
+  debugDayOffset?: number;
+  lastDailyMissionCompletedDay?: string;
   districtEarnedMinutes: Record<string, number>;
   preparedBossEquipment: Record<string, BossEquipmentId[]>;
   missionTiers: Record<string, MissionTier>;
@@ -195,4 +284,5 @@ export interface BossRunOutcome {
 
 export type NextRecommendedAction =
   | { kind: 'boss'; districtId: ViceDistrictId }
+  | { kind: 'recap'; districtId: ViceDistrictId }
   | { kind: 'mission'; stepId: string };

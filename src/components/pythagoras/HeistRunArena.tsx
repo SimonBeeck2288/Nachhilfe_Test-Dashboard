@@ -27,6 +27,7 @@ import {
   clampQuestionSeconds,
   distributeRecoveryShares,
   getNextPendingBossDistrictId,
+  getNextRecommendedAction,
   getWeeklyEarnedMinutes,
   isDistrictBossUnlocked,
   MISSION_PASS_THRESHOLD,
@@ -735,21 +736,35 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
                 Boss starten: {pendingBossDistrict.bossName}
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={onContinueNext}
-                className="vice-btn-primary"
-                style={{
-                  padding: '0.75rem 1.35rem',
-                  fontSize: '0.95rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                Weiter zur nächsten Mission
-                <ArrowRight size={17} />
-              </button>
+              (() => {
+                const nextActionAfterBoss =
+                  mode === 'boss' && bossResult
+                    ? getNextRecommendedAction(bossResult.updatedState)
+                    : null;
+                const recapDistrictAfterBoss =
+                  nextActionAfterBoss?.kind === 'recap'
+                    ? getDistrictById(nextActionAfterBoss.districtId)
+                    : null;
+                return (
+                  <button
+                    type="button"
+                    onClick={onContinueNext}
+                    className="vice-btn-primary"
+                    style={{
+                      padding: '0.75rem 1.35rem',
+                      fontSize: '0.95rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    {recapDistrictAfterBoss
+                      ? `Weiter: Weißt du noch? (Bezirk ${recapDistrictAfterBoss.order})`
+                      : 'Weiter zur nächsten Mission'}
+                    <ArrowRight size={17} />
+                  </button>
+                );
+              })()
             )
           )}
         </div>
@@ -819,7 +834,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
             const isCurrent = idx === qIndex && !lastOutcome;
             return (
               <div
-                key={q.id}
+                key={`${q.id}-${idx}`}
                 style={{
                   flex: 1,
                   height: 10,
@@ -1081,6 +1096,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
         <ViceMissionScene
           question={currentQuestion}
           stepId={activeStepId}
+          tier={mode === 'boss' ? (Math.max(2, tier) as MissionTier) : tier}
           isSolved={Boolean(lastOutcome)}
           isCorrect={Boolean(lastOutcome?.isCorrect)}
         />
@@ -1151,7 +1167,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
           >
             {currentQuestion.options.map((opt, idx) => {
               const isSelected = selectedChoice === opt;
-              const isCorrectOpt = lastOutcome && opt === currentQuestion.correctAnswer;
+              const isCorrectOpt = Boolean(lastOutcome?.isCorrect) && opt === currentQuestion.correctAnswer;
               const isWrongSelected = lastOutcome && isSelected && !lastOutcome.isCorrect;
 
               return (
@@ -1282,7 +1298,7 @@ export const HeistRunArena: React.FC<HeistRunProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#FFB800', fontWeight: 800 }}>
                     <ShieldAlert size={17} />
-                    Richtige Lösung: <strong style={{ color: '#FFFFFF' }}>{currentQuestion.correctAnswer}</strong>
+                    Noch nicht ganz — wir knacken die Aufgabe gleich Schritt für Schritt in der Nachbesprechung!
                   </div>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.4rem', color: '#E2E8F0', fontSize: '0.88rem' }}>
                     <Lightbulb size={15} color="#00F0FF" style={{ flexShrink: 0, marginTop: 2 }} />

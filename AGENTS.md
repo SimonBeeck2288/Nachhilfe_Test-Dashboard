@@ -57,3 +57,15 @@
 4. **End-to-End Navigation Test Coverage**:
    - All diagnostic journey steps must be covered by integration tests in `src/tests/interTestNavigation.test.tsx` and Playwright E2E suites (`npm run test:e2e`).
 
+## 5. Pedagogical & Interactive Math UX Invariants (App-Wide)
+1. **Zero Solution Spoilers on Wrong Answers**:
+   - Never reveal the exact answer automatically in immediate wrong-answer feedback (no `Richtige Lösung: …`, `Lösung: …`, or `richtig ist …`), never highlight unchosen correct multiple-choice options green on a wrong attempt, and never reveal computed values in live scenes (`ViceMissionScene` gates visual reveals on `isSolved && isCorrect`). Any solution reveal in practice modes must be behind an explicit user opt-in toggle.
+   - Step `hint`, `label`, `mascotTip`, and `aria-label` strings must guide the strategy without leaking the answer. Full worked explanations (`whyItWorks`) are shown only after solving/cracking.
+2. **Tier- & Assessment-Based Fading of Countable / Readable Diagrams**:
+   - Concrete, countable, or visually readable aids (e.g., `square_grid` tiles for roots/squares, countable item grids, proportional comparison bars, 90°-dot color cues) are allowed only on **Tier 1 (Einstieg)** and guided learning steps.
+   - On **Tier 2–4, Boss runs, Heist-Prep, Speed-Calibration, Placement, and Weekly Check-Ins**, diagrams must use abstract, non-readable schematics (`abstractMode={true}` / `abstractVisualAid={true}`) until answered correctly.
+   - Number-line jump aids (`number_line`) must only indicate starting point and direction/magnitude — never draw an arc landing directly on the labeled destination tick.
+3. **Forgiving Multi-Step Breakdown UX & Unified Numeric Normalization**:
+   - Multi-step breakdowns (`BreakdownMinigame`) must give explicit feedback on wrong entries, confirm intermediate lock unlocks with input refocus, and recognize when the learner enters the correct final answer on an earlier step (acknowledging it and offering a one-click direct-crack option).
+   - All math answer evaluators (`normalizeMicroAnswer`, `normalizeMathString`, `checkAnswerCorrect`) must accept German commas, English dots, trailing zeros (`0,7`, `0.7`, `0,70`, `0.70`), Unicode minus (`−`, `–`), and safe currency/unit suffixes (`€`, `Euro`, `cm²`, etc.) without accepting garbage suffixes (`"27abc"`) or altering text choices. Multi-question runs cycling over fewer steps (e.g., Boss runs) must assign unique per-slot question IDs.
+

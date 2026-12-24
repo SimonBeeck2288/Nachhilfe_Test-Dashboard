@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, CheckCircle2, Coins, KeyRound, Lock, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { Bot, CalendarClock, CheckCircle2, Coins, KeyRound, Lock, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import { ALL_VICE_STEP_IDS, getMissionTitle } from '../../pythagoras/viceCityTiers';
+import { VICE_DISTRICTS } from '../../pythagoras/viceCityData';
+import { getDailyRecallSummary } from '../../pythagoras/viceCityDailyEngine';
 import {
   getSavedGeminiApiKey,
   getSavedGeminiModel,
@@ -10,13 +12,14 @@ import {
 } from '../../pythagoras/viceCityGeminiClient';
 import { hasCoachPin, setCoachPin, verifyCoachPin } from '../../pythagoras/viceCityStorage';
 import {
+  getDistrictAccessStatus,
   getMissionTier,
   getWeeklyCurveLabel,
   getWeeklyEarnedMinutes,
   WEEKLY_HOMEWORK_BASE_MINUTES,
   WEEKLY_TARGET_BUDGET_MINUTES,
 } from '../../pythagoras/viceCityEngine';
-import type { ViceCityGameState } from '../../pythagoras/viceCityTypes';
+import type { ViceCityGameState, ViceDistrictId } from '../../pythagoras/viceCityTypes';
 
 interface CoachVaultDrawerProps {
   isOpen: boolean;
@@ -25,6 +28,9 @@ interface CoachVaultDrawerProps {
   onRedeemMinutes: (minutes: number, note?: string) => void;
   onAdjustVault: (deltaMinutes: number, note: string) => void;
   onToggleMission: (stepId: string) => void;
+  onToggleDistrictUnlock?: (districtId: ViceDistrictId) => void;
+  onShiftDebugDays?: (deltaDays: number) => void;
+  onResetDebugDays?: () => void;
   onResetGame: () => void;
 }
 
@@ -35,6 +41,9 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
   onRedeemMinutes,
   onAdjustVault,
   onToggleMission,
+  onToggleDistrictUnlock,
+  onShiftDebugDays,
+  onResetDebugDays,
   onResetGame,
 }) => {
   const [customMinutes, setCustomMinutes] = useState('20');
@@ -102,6 +111,7 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
     Math.round((weeklyTotalWithHomework / WEEKLY_TARGET_BUDGET_MINUTES) * 100)
   );
   const curveLabel = getWeeklyCurveLabel(weeklyEarned);
+  const dailySummary = getDailyRecallSummary(gameState);
 
   return (
     <div
@@ -375,6 +385,71 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
           </div>
         </div>
 
+        {/* Daily Mission Time-Travel / Testing Controls */}
+        {(onShiftDebugDays || onResetDebugDays) && (
+          <div
+            data-testid="coach-daily-debug-panel"
+            style={{
+              padding: '0.95rem',
+              borderRadius: '14px',
+              backgroundColor: 'rgba(18, 22, 48, 0.85)',
+              border: '1px solid rgba(255, 184, 0, 0.42)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.55rem',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', fontWeight: 800 }}>
+              <span style={{ color: '#FFB800', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <CalendarClock size={15} />
+                TAGESMISSION & ZEITREISE (TEST)
+              </span>
+              <span style={{ color: '#00F0FF', fontSize: '0.72rem' }}>
+                {dailySummary.todayKey}
+              </span>
+            </div>
+            <div style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>
+              Offset: <strong style={{ color: '#FFFFFF' }}>{gameState.debugDayOffset ?? 0} Tag(e)</strong> · Fällig:{' '}
+              <strong style={{ color: '#FFB800' }}>{dailySummary.dueTopics.length}</strong> / {dailySummary.totalTrackedCount} Themen
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              {onShiftDebugDays && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="coach-shift-day-1"
+                    onClick={() => onShiftDebugDays(1)}
+                    className="vice-btn-ghost"
+                    style={{ flex: '1 1 80px', padding: '0.42rem', fontSize: '0.78rem', color: '#FFB800', borderColor: 'rgba(255, 184, 0, 0.45)' }}
+                  >
+                    +1 Tag
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="coach-shift-day-3"
+                    onClick={() => onShiftDebugDays(3)}
+                    className="vice-btn-ghost"
+                    style={{ flex: '1 1 80px', padding: '0.42rem', fontSize: '0.78rem', color: '#FF7AC6', borderColor: 'rgba(255, 46, 147, 0.45)' }}
+                  >
+                    +3 Tage
+                  </button>
+                </>
+              )}
+              {onResetDebugDays && (
+                <button
+                  type="button"
+                  data-testid="coach-reset-day"
+                  onClick={onResetDebugDays}
+                  className="vice-btn-ghost"
+                  style={{ flex: '1 1 90px', padding: '0.42rem', fontSize: '0.78rem' }}
+                >
+                  Heute (Reset)
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* In-Game KI-Coach (Gemini API) Settings */}
         <div
           style={{
@@ -488,6 +563,68 @@ export const CoachVaultDrawer: React.FC<CoachVaultDrawerProps> = ({
             </div>
           )}
         </div>
+
+        {/* Coach District Override */}
+        {onToggleDistrictUnlock && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.04em' }}>
+              COACH OVERRIDE (BEZIRKE FREISCHALTEN)
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+              {VICE_DISTRICTS.filter((d) => d.order >= 2).map((district) => {
+                const isCoachUnlocked = Boolean(gameState.coachUnlockedDistricts?.[district.id]);
+                const access = getDistrictAccessStatus(gameState, district.id);
+                const statusLabel = isCoachUnlocked
+                  ? 'Coach-Freigabe'
+                  : access === 'open'
+                    ? 'Offen'
+                    : access === 'recap_required'
+                      ? 'Recap offen'
+                      : 'Gesperrt';
+                const statusColor = isCoachUnlocked
+                  ? '#00F0FF'
+                  : access === 'open'
+                    ? '#00E676'
+                    : access === 'recap_required'
+                      ? '#FFB800'
+                      : '#94A3B8';
+
+                return (
+                  <button
+                    key={district.id}
+                    type="button"
+                    data-testid={`coach-toggle-district-${district.id}`}
+                    onClick={() => onToggleDistrictUnlock(district.id)}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.42rem 0.65rem',
+                      borderRadius: '8px',
+                      backgroundColor: isCoachUnlocked
+                        ? 'rgba(0, 240, 255, 0.12)'
+                        : access === 'open'
+                          ? 'rgba(0, 230, 118, 0.08)'
+                          : 'rgba(15, 23, 42, 0.6)',
+                      border: `1px solid ${isCoachUnlocked ? 'rgba(0, 240, 255, 0.45)' : 'rgba(148, 163, 184, 0.18)'}`,
+                      color: '#E2E8F0',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span>
+                      Bezirk {district.order}: {district.name}
+                    </span>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: statusColor }}>
+                      {statusLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Coach Mission Override */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>

@@ -80,6 +80,9 @@ export function normalizeMathString(str: string): string {
 
   let s = str.toLowerCase().trim();
 
+  // Normalize Unicode minus/en-dash signs to ASCII '-'
+  s = s.replace(/[\u2212\u2013]/g, '-');
+
   // Convert unicode superscripts to standard caret notation (^0..^9) before stripping operator spaces
   const superscriptMap: Record<string, string> = {
     '⁰': '^0', '¹': '^1', '²': '^2', '³': '^3', '⁴': '^4',
@@ -93,8 +96,11 @@ export function normalizeMathString(str: string): string {
   // Strip single-variable equation prefixes like "x=", "x = ", "y = ", "a=", "ans = "
   s = s.replace(/^(?:[a-z]|ans|result)\s*=\s*/i, '');
 
-  // Strip common math/geometry/physics units
-  s = s.replace(/\s*(cm³|cm\^3|m³|m\^3|cm²|cm\^2|cm|m²|m\^2|m|mm|km|%|°|grad)(?!\w)/gi, '');
+  // Strip leading currency prefix (€, eur, euro) when followed by a sign/number
+  s = s.replace(/^(?:€|euro|eur)\s*(?=[+-]?\d)/i, '');
+
+  // Strip common math/geometry/physics/currency units
+  s = s.replace(/\s*(cm³|cm\^3|m³|m\^3|cm²|cm\^2|cm|m²|m\^2|m|mm|km|%|°|grad|€|euro|eur)(?!\w)/gi, '');
 
   // Strip whitespace around math operators (+, -, *, /, =, ^)
   s = s.replace(/\s*([+\-*/=^])\s*/g, '$1');

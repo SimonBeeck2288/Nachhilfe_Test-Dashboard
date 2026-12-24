@@ -1,9 +1,13 @@
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { render, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PYTHAGORAS_STEPS } from '../microsteps/pythagorasCurriculum';
 import { isMicroAnswerCorrect } from '../microsteps/engine';
 import { ViceMissionScene } from '../components/pythagoras/ViceMissionScene';
+import { BreakdownMinigame } from '../components/pythagoras/BreakdownMinigame';
+import { HeistRunArena } from '../components/pythagoras/HeistRunArena';
+import { DistrictMissionBoard } from '../components/pythagoras/DistrictMissionBoard';
+import { DistrictRecapArena } from '../components/pythagoras/DistrictRecapArena';
 import {
   getDistrictForStep,
   getRespectRank,
@@ -20,27 +24,34 @@ import {
   BOSS_RUN_LENGTH,
   clampQuestionSeconds,
   coachAdjustVault,
+  coachToggleDistrictUnlocked,
   coachToggleMissionCleared,
   commitBossEntry,
   distributeRecoveryShares,
   evaluateBossRun,
+  evaluateDistrictRecap,
   evaluateMissionRun,
   generateDistrictBossQuestions,
+  generateDistrictRecapQuestions,
   generateEquipmentPrepQuestions,
   generateMissionRunQuestions,
   getBossWagerBounds,
   getCampaignStats,
+  getDistrictAccessStatus,
   getDistrictEarnedMinutes,
   getMissionTier,
   getNextPendingBossDistrictId,
   getNextRecommendedAction,
   getNextRecommendedStepId,
   getPreparedBossEquipment,
+  getPreviousDistrict,
   getWeeklyCurveMultiplier,
   getWeeklyEarnedMinutes,
   grantPreparedBossEquipment,
   isDistrictBossUnlocked,
   MISSION_RUN_LENGTH,
+  RECAP_BONUS_MINUTES,
+  RECAP_RUN_LENGTH,
   redeemVaultMinutes,
 } from '../pythagoras/viceCityEngine';
 import {
@@ -302,6 +313,294 @@ describe('Vice City: Foolproof Breakdown Minigame & Gemini KI-Coach Prompt', () 
     expect(prompt).toContain('36');
     expect(prompt).toContain('NIEMALS DIE FERTIGE LÖSUNG VERRATEN');
   });
+
+  it('builds clear single-digit decimal breakdowns with explicit acceptedAnswers including dot and trailing zeros', () => {
+    const decimalCases = [
+      { prompt: '0,2 + 0,5 = ?', stepId: 'vc-dec-1', intermediate: '7', final: '0,7', accepted: ['0,7', '0.7', '0,70', '0.70'] },
+      { prompt: '0,2 + 0,3 = ?', stepId: 'vc-dec-1', intermediate: '5', final: '0,5', accepted: ['0,5', '0.5', '0,50', '0.50'] },
+      { prompt: '0,3 + 0,2 = ?', stepId: 'vc-dec-1', intermediate: '5', final: '0,5', accepted: ['0,5', '0.5', '0,50', '0.50'] },
+      { prompt: '0,8 − 0,3 = ?', stepId: 'vc-dec-2', intermediate: '5', final: '0,5', accepted: ['0,5', '0.5', '0,50', '0.50'] },
+      { prompt: '0.2 + 0.5 = ?', stepId: 'vc-dec-1', intermediate: '7', final: '0,7', accepted: ['0,7', '0.7', '0,70', '0.70'] },
+    ];
+
+    for (const c of decimalCases) {
+      const bd = buildTaskBreakdown(
+        {
+          id: `dec-${c.prompt}`,
+          stepId: c.stepId,
+          prompt: c.prompt,
+          inputMode: 'number',
+          correctAnswer: c.final,
+          hint: 'Euro & 10-Cent-Stücke.',
+        },
+        c.stepId
+      );
+      expect(bd.steps).toHaveLength(2);
+      expect(bd.steps[0].answer).toBe(c.intermediate);
+      expect(bd.steps[1].answer).toBe(c.final);
+      expect(bd.steps[1].prompt).toContain('0,…');
+      for (const acc of c.accepted) {
+        expect(bd.steps[1].acceptedAnswers).toContain(acc);
+      }
+    }
+  });
+
+  it('guides decimal Safe-Cracker steps cleanly, accepts comma/dot/trailing-zero answers, and supports direct crack', () => {
+    const makeOutcome = (id: string, prompt: string, correctAnswer: string) => ({
+      question: {
+        id,
+        stepId: 'vc-dec-1',
+        prompt,
+        inputMode: 'number' as const,
+        correctAnswer,
+        hint: 'Denk an Euro & 10-Cent-Stücke.',
+        numericTolerance: 0.01,
+      },
+      userAnswer: '0,9',
+      isCorrect: false,
+      elapsedSeconds: 10,
+      proTip: 'Euro & 10-Cent-Stücke.',
+    });
+
+    // 1. Two-step flow for 0,2 + 0,5 = ? across all accepted formats
+    for (const finalInput of ['0,7', '0.7', '0,70', '0.70']) {
+      const onTaskCracked = vi.fn(() => 1);
+      const { getByRole, getByTestId, getByText } = render(
+        React.createElement(BreakdownMinigame, {
+          missedItems: [makeOutcome('q-02-05', '0,2 + 0,5 = ?', '0,7')],
+          onTaskCracked,
+          onAskKiCoach: vi.fn(),
+        })
+      );
+
+      const input = getByRole('textbox');
+      const submitBtn = getByRole('button', { name: /Knacken/i });
+
+      // Wrong answer displays clear error feedback and keeps safe locked
+      fireEvent.change(input, { target: { value: '9' } });
+      fireEvent.click(submitBtn);
+      expect(getByTestId('breakdown-wrong-feedback').textContent).toContain('9');
+      expect(onTaskCracked).not.toHaveBeenCalled();
+
+      // Correct intermediate step unlocks Schloss 1 with explicit confirmation
+      fireEvent.change(input, { target: { value: '7' } });
+      fireEvent.click(submitBtn);
+      expect(getByTestId('breakdown-step-unlocked').textContent).toContain('Schloss 1 geknackt');
+
+      // Final step accepts comma, dot, and trailing zeros
+      fireEvent.change(input, { target: { value: finalInput } });
+      fireEvent.click(submitBtn);
+      expect(onTaskCracked).toHaveBeenCalledTimes(1);
+      expect(getByText(/SAFE GEKNACKT/i)).toBeTruthy();
+      cleanup();
+    }
+
+    // 2. Direct-crack shortcut when final answer is entered on Schloss 1
+    for (const earlyInput of ['0,7', '0.70']) {
+      const onTaskCracked = vi.fn(() => 1);
+      const { getByRole, getByTestId } = render(
+        React.createElement(BreakdownMinigame, {
+          missedItems: [makeOutcome('q-02-05-direct', '0,2 + 0,5 = ?', '0,7')],
+          onTaskCracked,
+          onAskKiCoach: vi.fn(),
+        })
+      );
+
+      fireEvent.change(getByRole('textbox'), { target: { value: earlyInput } });
+      fireEvent.click(getByRole('button', { name: /Knacken/i }));
+      expect(getByTestId('breakdown-final-early-banner').textContent).toContain(
+        'ist schon das richtige Endergebnis'
+      );
+      expect(onTaskCracked).not.toHaveBeenCalled();
+
+      fireEvent.click(getByTestId('breakdown-crack-direct-btn'));
+      expect(onTaskCracked).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
+
+    // 3. Same flow for 0,2 + 0,3 = ? (both two-step and direct crack)
+    for (const finalInput of ['0,5', '0.5', '0,50', '0.50']) {
+      const onTaskCracked = vi.fn(() => 1);
+      const { getByRole, getByTestId } = render(
+        React.createElement(BreakdownMinigame, {
+          missedItems: [makeOutcome('q-02-03', '0,2 + 0,3 = ?', '0,5')],
+          onTaskCracked,
+          onAskKiCoach: vi.fn(),
+        })
+      );
+
+      const input = getByRole('textbox');
+      const submitBtn = getByRole('button', { name: /Knacken/i });
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.click(submitBtn);
+      expect(getByTestId('breakdown-step-unlocked').textContent).toContain('Schloss 1 geknackt');
+
+      fireEvent.change(input, { target: { value: finalInput } });
+      fireEvent.click(submitBtn);
+      expect(onTaskCracked).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
+
+    const onDirectCracked = vi.fn(() => 1);
+    const { getByRole, getByTestId } = render(
+      React.createElement(BreakdownMinigame, {
+        missedItems: [makeOutcome('q-02-03-direct', '0,2 + 0,3 = ?', '0,5')],
+        onTaskCracked: onDirectCracked,
+        onAskKiCoach: vi.fn(),
+      })
+    );
+    fireEvent.change(getByRole('textbox'), { target: { value: '0,5' } });
+    fireEvent.click(getByRole('button', { name: /Knacken/i }));
+    fireEvent.click(getByTestId('breakdown-crack-direct-btn'));
+    expect(onDirectCracked).toHaveBeenCalledTimes(1);
+    cleanup();
+  });
+
+  it('guides decimal subtraction Safe-Cracker steps (vc-dec-2 & vc-mix-2) cleanly and supports direct crack', () => {
+    const makeSubOutcome = (id: string, stepId: string, prompt: string, correctAnswer: string) => ({
+      question: {
+        id,
+        stepId,
+        prompt,
+        inputMode: 'number' as const,
+        correctAnswer,
+        hint: 'Denk an Euro & 10-Cent-Stücke.',
+        numericTolerance: 0.01,
+      },
+      userAnswer: '9,9',
+      isCorrect: false,
+      elapsedSeconds: 10,
+      proTip: 'Euro & 10-Cent-Stücke.',
+    });
+
+    const cases = [
+      {
+        id: 'sub-t1',
+        stepId: 'vc-dec-2',
+        prompt: '0,8 − 0,3 = ?',
+        correctAnswer: '0,5',
+        step1: '5',
+        finalInputs: ['0,5', '0.5', '0,50', '0.50'],
+        directInputs: ['0,5', '0.50'],
+      },
+      {
+        id: 'sub-t2',
+        stepId: 'vc-dec-2',
+        prompt: '1 − 0,3 = ?',
+        correctAnswer: '0,7',
+        step1: '7',
+        finalInputs: ['0,7', '0.70'],
+        directInputs: ['0,7'],
+      },
+      {
+        id: 'sub-t4',
+        stepId: 'vc-dec-2',
+        prompt: '6,4 − 2,8 = ?',
+        correctAnswer: '3,6',
+        step1: '36',
+        finalInputs: ['3,6', '3.60'],
+        directInputs: ['3,6'],
+      },
+      {
+        id: 'sub-mix',
+        stepId: 'vc-mix-2',
+        prompt: '1,0 − 2,5 = ?',
+        correctAnswer: '-1,5',
+        step1: '1,5',
+        finalInputs: ['−1,5'],
+        directInputs: ['-1.50'],
+      },
+    ];
+
+    for (const c of cases) {
+      for (const finalInput of c.finalInputs) {
+        const onTaskCracked = vi.fn(() => 1);
+        const { getByRole, getByTestId, getByText } = render(
+          React.createElement(BreakdownMinigame, {
+            missedItems: [makeSubOutcome(`${c.id}-${finalInput}`, c.stepId, c.prompt, c.correctAnswer)],
+            onTaskCracked,
+            onAskKiCoach: vi.fn(),
+          })
+        );
+
+        const input = getByRole('textbox');
+        const submitBtn = getByRole('button', { name: /Knacken/i });
+        fireEvent.change(input, { target: { value: c.step1 } });
+        fireEvent.click(submitBtn);
+        expect(getByTestId('breakdown-step-unlocked').textContent).toContain('Schloss 1 geknackt');
+
+        fireEvent.change(input, { target: { value: finalInput } });
+        fireEvent.click(submitBtn);
+        expect(onTaskCracked).toHaveBeenCalledTimes(1);
+        expect(getByText(/SAFE GEKNACKT/i)).toBeTruthy();
+        cleanup();
+      }
+
+      for (const directInput of c.directInputs) {
+        const onTaskCracked = vi.fn(() => 1);
+        const { getByRole, getByTestId } = render(
+          React.createElement(BreakdownMinigame, {
+            missedItems: [makeSubOutcome(`${c.id}-direct-${directInput}`, c.stepId, c.prompt, c.correctAnswer)],
+            onTaskCracked,
+            onAskKiCoach: vi.fn(),
+          })
+        );
+
+        fireEvent.change(getByRole('textbox'), { target: { value: directInput } });
+        fireEvent.click(getByRole('button', { name: /Knacken/i }));
+        expect(getByTestId('breakdown-final-early-banner').textContent).toContain(
+          'ist schon das richtige Endergebnis'
+        );
+        expect(onTaskCracked).not.toHaveBeenCalled();
+
+        fireEvent.click(getByTestId('breakdown-crack-direct-btn'));
+        expect(onTaskCracked).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
+    }
+  });
+
+  it('generates 6 unique boss question IDs for every district including 5-step Coral Keys', () => {
+    for (const district of VICE_DISTRICTS) {
+      const bossQs = generateDistrictBossQuestions(district.id, 0);
+      expect(bossQs).toHaveLength(BOSS_RUN_LENGTH);
+      const ids = bossQs.map((q) => q.id);
+      expect(new Set(ids).size).toBe(BOSS_RUN_LENGTH);
+    }
+  });
+
+  it('normalizes Unicode minus signs and trailing numeric words without breaking choice options', () => {
+    expect(
+      isMicroAnswerCorrect(
+        { id: 'u1', stepId: 'vc-neg-2', prompt: '3 − 5 = ?', inputMode: 'number', correctAnswer: '-2', hint: '' },
+        '−2'
+      )
+    ).toBe(true);
+    expect(
+      isMicroAnswerCorrect(
+        { id: 'u2', stepId: 'vc-dec-1', prompt: '2 + 5 = ?', inputMode: 'number', correctAnswer: '7', hint: '' },
+        '7 Zehntel'
+      )
+    ).toBe(true);
+    expect(
+      isMicroAnswerCorrect(
+        { id: 'u3', stepId: 'vc-dec-1', prompt: '0,2 + 0,5 = ?', inputMode: 'number', correctAnswer: '0,7', hint: '' },
+        '0,7 Euro'
+      )
+    ).toBe(true);
+    expect(
+      isMicroAnswerCorrect(
+        { id: 'u4', stepId: 'py-16', prompt: 'Rechtwinklig?', inputMode: 'choice', options: ['Ja, rechtwinklig', 'Nein, nicht rechtwinklig'], correctAnswer: 'Ja, rechtwinklig', hint: '' },
+        'Ja, rechtwinklig'
+      )
+    ).toBe(true);
+    expect(
+      isMicroAnswerCorrect(
+        { id: 'u5', stepId: 'py-16', prompt: 'Rechtwinklig?', inputMode: 'choice', options: ['Ja, rechtwinklig', 'Nein, nicht rechtwinklig'], correctAnswer: 'Ja, rechtwinklig', hint: '' },
+        'Nein, nicht rechtwinklig'
+      )
+    ).toBe(false);
+  });
 });
 
 describe('Vice City: Storage, Story Beats & 32 Live Visual Scenes', () => {
@@ -341,6 +640,330 @@ describe('Vice City: Storage, Story Beats & 32 Live Visual Scenes', () => {
       expect(getByTestId(`vice-scene-${stepId}`)).toBeTruthy();
       cleanup();
     }
+  });
+
+  it('does not spoil solutions on wrong answers in ViceMissionScene, HeistRunArena, or Breakdown hints', () => {
+    // 1. ViceMissionScene: wrong keeps ? / ?,? €, correct reveals value
+    const decQ = {
+      id: 'spoiler-dec',
+      stepId: 'vc-dec-1',
+      prompt: '0,2 + 0,5 = ?',
+      inputMode: 'number' as const,
+      correctAnswer: '0,7',
+      hint: 'Denk an Euro & 10-Cent-Stücke.',
+    };
+    const decWrong = render(
+      React.createElement(ViceMissionScene, {
+        question: decQ,
+        stepId: 'vc-dec-1',
+        isSolved: true,
+        isCorrect: false,
+      })
+    );
+    expect(decWrong.container.textContent).toContain('RECALIBRATED');
+    expect(decWrong.container.textContent).toContain('?,? €');
+    expect(decWrong.container.textContent).not.toContain('0,70 €');
+    cleanup();
+
+    const decRight = render(
+      React.createElement(ViceMissionScene, {
+        question: decQ,
+        stepId: 'vc-dec-1',
+        isSolved: true,
+        isCorrect: true,
+      })
+    );
+    expect(decRight.container.textContent).toContain('LOCKED IN ✓');
+    expect(decRight.container.textContent).toContain('0,70 €');
+    cleanup();
+
+    const addQ = {
+      id: 'spoiler-add',
+      stepId: 'py-02',
+      prompt: '24 + 15 = ?',
+      inputMode: 'number' as const,
+      correctAnswer: '39',
+      hint: 'Erst die Zehner, dann die Einer.',
+    };
+    const addWrong = render(
+      React.createElement(ViceMissionScene, {
+        question: addQ,
+        stepId: 'py-02',
+        isSolved: true,
+        isCorrect: false,
+      })
+    );
+    expect(addWrong.container.textContent).toContain('RECALIBRATED');
+    expect(addWrong.container.textContent).toContain('TRESOR: ?');
+    expect(addWrong.container.textContent).not.toContain('$39');
+    cleanup();
+
+    const addRight = render(
+      React.createElement(ViceMissionScene, {
+        question: addQ,
+        stepId: 'py-02',
+        isSolved: true,
+        isCorrect: true,
+      })
+    );
+    expect(addRight.container.textContent).toContain('LOCKED IN ✓');
+    expect(addRight.container.textContent).toContain('$39');
+    cleanup();
+
+    // 2. HeistRunArena: wrong numeric answer hides solution text and scene value
+    const arenaNum = render(
+      React.createElement(HeistRunArena, {
+        mode: 'mission',
+        stepId: 'vc-dec-1',
+        districtId: 'vc_komma_neg',
+        tier: 1,
+        studentName: 'Max',
+        questions: [decQ],
+        calmFx: true,
+        onCompleteMission: vi.fn(),
+        onCompleteBoss: vi.fn(),
+        onBreakdownCracked: vi.fn(() => 1),
+        onBackToBoard: vi.fn(),
+        onRetry: vi.fn(),
+        onContinueNext: vi.fn(),
+      })
+    );
+    fireEvent.change(arenaNum.getByRole('textbox'), { target: { value: '0,9' } });
+    fireEvent.click(arenaNum.getByRole('button', { name: /Check/i }));
+    const feedbackText = arenaNum.getByTestId('run-question-feedback').textContent ?? '';
+    expect(feedbackText).not.toContain('Richtige Lösung');
+    expect(feedbackText).not.toContain('0,7');
+    expect(arenaNum.getByTestId('vice-scene-vc-dec-1').textContent).not.toContain('0,70 €');
+    cleanup();
+
+    // 3. HeistRunArena: wrong choice answer does not highlight unchosen correct button green (#00E676)
+    const choiceQ = {
+      id: 'spoiler-choice',
+      stepId: 'py-01',
+      prompt: 'Welche Zahl ist am größten: 3, 8 oder 5?',
+      inputMode: 'choice' as const,
+      options: ['3', '8', '5'],
+      correctAnswer: '8',
+      hint: 'Vergleiche zuerst die vorderste Stelle.',
+    };
+    const arenaChoice = render(
+      React.createElement(HeistRunArena, {
+        mode: 'mission',
+        stepId: 'py-01',
+        districtId: 'py_grundlagen',
+        tier: 1,
+        studentName: 'Max',
+        questions: [choiceQ],
+        calmFx: true,
+        onCompleteMission: vi.fn(),
+        onCompleteBoss: vi.fn(),
+        onBreakdownCracked: vi.fn(() => 1),
+        onBackToBoard: vi.fn(),
+        onRetry: vi.fn(),
+        onContinueNext: vi.fn(),
+      })
+    );
+    fireEvent.click(arenaChoice.getByRole('button', { name: /^1\s*3$/ }));
+    const correctBtn = arenaChoice.getByRole('button', { name: /^2\s*8$/ });
+    expect(correctBtn.getAttribute('style') ?? '').not.toMatch(/#00e676|rgb\(0,\s*230,\s*118\)/i);
+    cleanup();
+
+    // 4. All buildTaskBreakdown hints across 32 missions x 4 tiers never use fallback spoiler text
+    for (const sId of ALL_VICE_STEP_IDS) {
+      for (const tier of [1, 2, 3, 4] as const) {
+        for (const q of generateTieredMissionQuestions(sId, tier, 0, 4)) {
+          const bd = buildTaskBreakdown(q, sId);
+          for (const st of bd.steps) {
+            expect(st.hint).not.toContain('Die richtige Lösung lautet');
+          }
+        }
+      }
+    }
+
+    // Specific key breakdown cases do not leak the target step answer in hints or labels
+    const antiSpoilerCases: Array<{ stepId: string; prompt: string; correctAnswer: string; forbiddenInStepHintOrLabel: Array<RegExp> }> = [
+      {
+        stepId: 'vc-dec-1',
+        prompt: '0,2 + 0,5 = ?',
+        correctAnswer: '0,7',
+        forbiddenInStepHintOrLabel: [/=\s*7\b/, /→\s*0,7\b/],
+      },
+      {
+        stepId: 'vc-dec-2',
+        prompt: '0,8 − 0,3 = ?',
+        correctAnswer: '0,5',
+        forbiddenInStepHintOrLabel: [/=\s*5\b/, /→\s*0,5\b/],
+      },
+      {
+        stepId: 'vc-neg-1',
+        prompt: '-5 + (-5) = ?',
+        correctAnswer: '-10',
+        forbiddenInStepHintOrLabel: [/→\s*-10\b/],
+      },
+      {
+        stepId: 'py-03',
+        prompt: '64 − 28 = ?',
+        correctAnswer: '36',
+        forbiddenInStepHintOrLabel: [/\(40\)/, /\b36\b/],
+      },
+      {
+        stepId: 'py-02',
+        prompt: '36 + 27 = ?',
+        correctAnswer: '63',
+        forbiddenInStepHintOrLabel: [/\(60\)/, /\b63\b/],
+      },
+      {
+        stepId: 'py-14',
+        prompt: 'a² + 16 = 25   →   a = ?',
+        correctAnswer: '3',
+        forbiddenInStepHintOrLabel: [/3\s*·\s*3\s*=\s*9/],
+      },
+    ];
+    for (const sc of antiSpoilerCases) {
+      const bd = buildTaskBreakdown(
+        {
+          id: `as-${sc.stepId}`,
+          stepId: sc.stepId,
+          prompt: sc.prompt,
+          inputMode: 'number',
+          correctAnswer: sc.correctAnswer,
+          hint: 'Schritt für Schritt.',
+        },
+        sc.stepId
+      );
+      for (const st of bd.steps) {
+        const text = `${st.label} ${st.hint}`;
+        for (const pat of sc.forbiddenInStepHintOrLabel) {
+          expect(text).not.toMatch(pat);
+        }
+      }
+    }
+  });
+
+  it('fades countable/readable diagrams to abstract schematics on Tier 2+ while preserving Tier 1 scaffolding', () => {
+    // 1. py-11 (sqrt 25)
+    const sqrtQ = {
+      id: 'vis-py-11',
+      stepId: 'py-11',
+      prompt: 'Ein Quadrat hat 25 Kästchen. Wie lang ist eine Seite (√25)?',
+      inputMode: 'number' as const,
+      correctAnswer: '5',
+      hint: 'Welche Zahl mal sich selbst ergibt 25?',
+      visualAid: { type: 'square_grid' as const, side: 5, ask: 'side' as const },
+    };
+    const t1Sqrt = render(
+      React.createElement(ViceMissionScene, { question: sqrtQ, stepId: 'py-11', tier: 1 })
+    );
+    expect(t1Sqrt.getByTestId('square-grid-cells').children.length).toBe(25);
+    expect(t1Sqrt.container.innerHTML).not.toContain('Seitenlänge 5');
+    expect(t1Sqrt.container.innerHTML).toContain('Fläche 25');
+    cleanup();
+
+    const t2SqrtUnsolved = render(
+      React.createElement(ViceMissionScene, { question: sqrtQ, stepId: 'py-11', tier: 2, isSolved: false, isCorrect: false })
+    );
+    expect(t2SqrtUnsolved.getByTestId('square-grid-abstract')).toBeTruthy();
+    expect(t2SqrtUnsolved.queryByTestId('square-grid-cells')).toBeNull();
+    expect(t2SqrtUnsolved.container.textContent).toContain('25');
+    expect(t2SqrtUnsolved.container.textContent).toContain('?');
+    cleanup();
+
+    const t2SqrtWrong = render(
+      React.createElement(ViceMissionScene, { question: sqrtQ, stepId: 'py-11', tier: 2, isSolved: true, isCorrect: false })
+    );
+    expect(t2SqrtWrong.getByTestId('square-grid-abstract')).toBeTruthy();
+    expect(t2SqrtWrong.queryByTestId('square-grid-cells')).toBeNull();
+    cleanup();
+
+    const t2SqrtRight = render(
+      React.createElement(ViceMissionScene, { question: sqrtQ, stepId: 'py-11', tier: 2, isSolved: true, isCorrect: true })
+    );
+    expect(t2SqrtRight.getByTestId('square-grid-cells').children.length).toBe(25);
+    cleanup();
+
+    // 2. py-06 (4²)
+    const sqQ = {
+      id: 'vis-py-06',
+      stepId: 'py-06',
+      prompt: 'Wie viele Kästchen hat dieses Quadrat (4²)?',
+      inputMode: 'number' as const,
+      correctAnswer: '16',
+      hint: '4 · 4',
+      visualAid: { type: 'square_grid' as const, side: 4, ask: 'area' as const },
+    };
+    const t1Sq = render(
+      React.createElement(ViceMissionScene, { question: sqQ, stepId: 'py-06', tier: 1 })
+    );
+    expect(t1Sq.getByTestId('square-grid-cells')).toBeTruthy();
+    cleanup();
+
+    const t2Sq = render(
+      React.createElement(ViceMissionScene, { question: sqQ, stepId: 'py-06', tier: 2 })
+    );
+    expect(t2Sq.getByTestId('square-grid-abstract')).toBeTruthy();
+    cleanup();
+
+    // 3. py-04 (7 · 6 = ?)
+    const multQ = {
+      id: 'vis-py-04',
+      stepId: 'py-04',
+      prompt: '7 · 6 = ?',
+      inputMode: 'number' as const,
+      correctAnswer: '42',
+      hint: 'Zerlegen.',
+    };
+    const t1Mult = render(
+      React.createElement(ViceMissionScene, { question: multQ, stepId: 'py-04', tier: 1 })
+    );
+    expect(t1Mult.getByTestId('nitro-grid')).toBeTruthy();
+    cleanup();
+
+    const t2Mult = render(
+      React.createElement(ViceMissionScene, { question: multQ, stepId: 'py-04', tier: 2 })
+    );
+    expect(t2Mult.getByTestId('nitro-schematic')).toBeTruthy();
+    expect(t2Mult.queryByTestId('nitro-grid')).toBeNull();
+    cleanup();
+
+    // 4. py-01 (25, 42, 38) — Tier 2 unsolved gives uniform bar heights (56px)
+    const cmpQ = {
+      id: 'vis-py-01',
+      stepId: 'py-01',
+      prompt: 'Welche Zahl ist am größten: 25, 42 oder 38?',
+      inputMode: 'choice' as const,
+      options: ['25', '42', '38'],
+      correctAnswer: '42',
+      hint: 'Vergleiche die Zehner.',
+    };
+    const t2Cmp = render(
+      React.createElement(ViceMissionScene, { question: cmpQ, stepId: 'py-01', tier: 2 })
+    );
+    const bars = Array.from(t2Cmp.container.querySelectorAll('div')).filter((el) =>
+      el.getAttribute('style')?.includes('width: 44px')
+    );
+    expect(bars).toHaveLength(3);
+    for (const bar of bars) {
+      expect(bar.getAttribute('style')).toContain('height: 56px');
+    }
+    cleanup();
+
+    // 5. py-15 (90°) — Tier 2 unsolved uses neutral abstract arc without dot giveaway
+    const angQ = {
+      id: 'vis-py-15',
+      stepId: 'py-15',
+      prompt: 'Ist das ein rechter Winkel (90°)?',
+      inputMode: 'choice' as const,
+      options: ['Ja, genau 90°', 'Nein, kein rechter Winkel'],
+      correctAnswer: 'Ja, genau 90°',
+      hint: 'Vergleiche mit einem Blatt Papier.',
+      visualAid: { type: 'angle_check' as const, degrees: 90 },
+    };
+    const t2Ang = render(
+      React.createElement(ViceMissionScene, { question: angQ, stepId: 'py-15', tier: 2 })
+    );
+    expect(t2Ang.getByTestId('angle-check-abstract')).toBeTruthy();
+    expect(t2Ang.container.querySelectorAll('circle')).toHaveLength(1); // only vertex dot, no 90° dot
+    cleanup();
   });
 });
 
@@ -532,9 +1155,18 @@ describe('Vice City: Update-safe Campaign Progression & Legacy Saves', () => {
       districtId: firstDistrict.id,
     });
 
-    // After conquering the boss, progression advances to district 2's first mission
+    // After conquering the boss, district 2 requires the "Weißt du noch?" recap before missions open
     state = evaluateBossRun(state, firstDistrict.id, 6, BOSS_RUN_LENGTH, 240, 10, monday).updatedState;
     expect(getNextPendingBossDistrictId(state)).toBeNull();
+    expect(getDistrictAccessStatus(state, secondDistrict.id)).toBe('recap_required');
+    expect(getNextRecommendedAction(state)).toEqual({
+      kind: 'recap',
+      districtId: secondDistrict.id,
+    });
+
+    // After passing the recap (>= 2/3), progression advances to district 2's first mission
+    state = evaluateDistrictRecap(state, secondDistrict.id, 2, RECAP_RUN_LENGTH, monday).updatedState;
+    expect(getDistrictAccessStatus(state, secondDistrict.id)).toBe('open');
     expect(getNextRecommendedAction(state)).toEqual({
       kind: 'mission',
       stepId: secondDistrict.stepIds[0],
@@ -682,5 +1314,249 @@ describe('Vice City: Update-safe Campaign Progression & Legacy Saves', () => {
     expect(recovered.earnedMinutes).toBe(2);
     expect(recovered.updatedState.vaultMinutes).toBe(27);
     expect(recovered.updatedState.transactions[0]?.type).toBe('boss_recovery');
+  });
+});
+
+describe('Vice City: Sequential District Locking & „Weißt du noch?“ Recap Gate', () => {
+  const monday = new Date('2026-12-07T12:00:00.000Z');
+
+  it('locks Districts 2-8 until previous boss is cleared, preserves legacy saves, and supports Coach Override', () => {
+    let state = createInitialViceCityState('lock-test', 'Max');
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[0].id)).toBe('open');
+    for (const d of VICE_DISTRICTS.slice(1)) {
+      expect(getDistrictAccessStatus(state, d.id)).toBe('locked');
+    }
+
+    // Clearing all missions in District 1 without beating Boss 1 keeps District 2 locked
+    for (const stepId of VICE_DISTRICTS[0].stepIds) {
+      state = evaluateMissionRun(state, stepId, 4, 4, 4, 120, monday).updatedState;
+    }
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[1].id)).toBe('locked');
+
+    // Conquering Boss 1 moves District 2 to recap_required while District 3 stays locked
+    state = evaluateBossRun(state, VICE_DISTRICTS[0].id, 6, BOSS_RUN_LENGTH, 180, 10, monday).updatedState;
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[1].id)).toBe('recap_required');
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[2].id)).toBe('locked');
+
+    // Coach override opens and re-locks a district
+    state = coachToggleDistrictUnlocked(state, VICE_DISTRICTS[2].id, monday);
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[2].id)).toBe('open');
+    state = coachToggleDistrictUnlocked(state, VICE_DISTRICTS[2].id, monday);
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[2].id)).toBe('locked');
+
+    // District 1 cannot be locked by Coach override
+    state = coachToggleDistrictUnlocked(state, VICE_DISTRICTS[0].id, monday);
+    expect(getDistrictAccessStatus(state, VICE_DISTRICTS[0].id)).toBe('open');
+
+    // Legacy save with any cleared mission in District 3 preserves access to Districts 1-3
+    const base = createInitialViceCityState('legacy-unlock', 'Max');
+    const legacyStep = VICE_DISTRICTS[2].stepIds[0];
+    const legacyState: ViceCityGameState = {
+      ...base,
+      clearedMissions: {
+        [legacyStep]: {
+          stepId: legacyStep,
+          bestScore: 4,
+          cleanSweepClaimed: false,
+          attempts: 1,
+          clearedAt: monday.toISOString(),
+        },
+      },
+    };
+    expect(getDistrictAccessStatus(legacyState, VICE_DISTRICTS[0].id)).toBe('open');
+    expect(getDistrictAccessStatus(legacyState, VICE_DISTRICTS[1].id)).toBe('open');
+    expect(getDistrictAccessStatus(legacyState, VICE_DISTRICTS[2].id)).toBe('open');
+    expect(getDistrictAccessStatus(legacyState, VICE_DISTRICTS[3].id)).toBe('locked');
+  });
+
+  it('generates 3 distinct Tier-2 recap questions from the previous district with unique IDs', () => {
+    for (const district of VICE_DISTRICTS.slice(1)) {
+      const prev = getPreviousDistrict(district.id)!;
+      const qs = generateDistrictRecapQuestions(district.id, 0);
+      expect(qs).toHaveLength(RECAP_RUN_LENGTH);
+      const ids = qs.map((q) => q.id);
+      expect(new Set(ids).size).toBe(RECAP_RUN_LENGTH);
+      for (const q of qs) {
+        expect(prev.stepIds).toContain(q.stepId);
+        expect(q.prompt.length).toBeGreaterThan(0);
+        expect(q.correctAnswer.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('evaluates recap anti-farming: fail gives 0 Min, first pass unlocks + 2 Min, replay gives 0 Min', () => {
+    const firstDistrict = VICE_DISTRICTS[0];
+    const secondDistrict = VICE_DISTRICTS[1];
+    let state = createInitialViceCityState('recap-eval', 'Max');
+    state = evaluateBossRun(state, firstDistrict.id, 6, BOSS_RUN_LENGTH, 180, 0, monday).updatedState;
+    const vaultBefore = state.vaultMinutes;
+
+    // Fail (1/3) -> 0 Min, district remains recap_required
+    const failRes = evaluateDistrictRecap(state, secondDistrict.id, 1, RECAP_RUN_LENGTH, monday);
+    expect(failRes.passed).toBe(false);
+    expect(failRes.isFirstClear).toBe(false);
+    expect(failRes.earnedMinutes).toBe(0);
+    expect(failRes.respectEarned).toBe(10);
+    expect(failRes.updatedState.vaultMinutes).toBe(vaultBefore);
+    expect(getDistrictAccessStatus(failRes.updatedState, secondDistrict.id)).toBe('recap_required');
+
+    // First pass (2/3) -> unlocks District 2, awards one-time +2 Min + Respect XP
+    const passRes = evaluateDistrictRecap(failRes.updatedState, secondDistrict.id, 2, RECAP_RUN_LENGTH, monday);
+    expect(passRes.passed).toBe(true);
+    expect(passRes.isFirstClear).toBe(true);
+    expect(passRes.earnedMinutes).toBe(RECAP_BONUS_MINUTES);
+    expect(passRes.respectEarned).toBe(90);
+    expect(passRes.updatedState.vaultMinutes).toBe(vaultBefore + RECAP_BONUS_MINUTES);
+    expect(passRes.updatedState.transactions[0]?.type).toBe('district_recap');
+    expect(getDistrictAccessStatus(passRes.updatedState, secondDistrict.id)).toBe('open');
+
+    // Replay pass (3/3) -> 0 Min bonus (no farming)
+    const replayRes = evaluateDistrictRecap(passRes.updatedState, secondDistrict.id, 3, RECAP_RUN_LENGTH, monday);
+    expect(replayRes.passed).toBe(true);
+    expect(replayRes.isFirstClear).toBe(false);
+    expect(replayRes.earnedMinutes).toBe(0);
+    expect(replayRes.updatedState.vaultMinutes).toBe(passRes.updatedState.vaultMinutes);
+    expect(replayRes.updatedState.completedDistrictRecaps?.[secondDistrict.id]?.bestScore).toBe(3);
+  });
+
+  it('renders lock banner on locked districts and Recap Gate banner after clearing previous boss', () => {
+    const onSelectDistrict = vi.fn();
+    const onStartMission = vi.fn();
+    const onStartBoss = vi.fn();
+    const onStartRecap = vi.fn();
+
+    let state = createInitialViceCityState('board-lock-ui', 'Max');
+    const secondDistrict = VICE_DISTRICTS[1];
+
+    const lockedView = render(
+      React.createElement(DistrictMissionBoard, {
+        gameState: state,
+        selectedDistrictId: secondDistrict.id,
+        onSelectDistrict,
+        onStartMission,
+        onStartBoss,
+        onStartRecap,
+      })
+    );
+    expect(lockedView.getByTestId('district-locked-banner')).toBeTruthy();
+    const disabledLockedBtns = lockedView
+      .getAllByRole('button', { name: /Gesperrt/i })
+      .filter((btn) => (btn as HTMLButtonElement).disabled);
+    expect(disabledLockedBtns).toHaveLength(secondDistrict.stepIds.length + 1); // missions + boss
+    expect(lockedView.getByTestId('start-next-mission-btn')).toBeTruthy(); // Hero stays on open District 1
+    cleanup();
+
+    // After clearing District 1 missions and conquering Boss 1, Recap Hero & Recap Gate banner appear
+    for (const stepId of VICE_DISTRICTS[0].stepIds) {
+      state = evaluateMissionRun(state, stepId, 4, 4, 4, 120, monday).updatedState;
+    }
+    state = evaluateBossRun(state, VICE_DISTRICTS[0].id, 6, BOSS_RUN_LENGTH, 180, 0, monday).updatedState;
+    const recapView = render(
+      React.createElement(DistrictMissionBoard, {
+        gameState: state,
+        selectedDistrictId: secondDistrict.id,
+        onSelectDistrict,
+        onStartMission,
+        onStartBoss,
+        onStartRecap,
+      })
+    );
+    expect(recapView.getByTestId('start-next-recap-btn')).toBeTruthy();
+    expect(recapView.getByTestId('district-recap-banner')).toBeTruthy();
+    fireEvent.click(recapView.getByTestId('district-start-recap-btn'));
+    expect(onStartRecap).toHaveBeenCalledWith(secondDistrict.id);
+    cleanup();
+  });
+
+  it('DistrictRecapArena enforces Tier-2 abstract scenes, zero spoilers on wrong answers, and pass unlock', () => {
+    const questions = [
+      {
+        id: 'recap-q1',
+        stepId: 'py-01',
+        prompt: 'Welche Zahl ist am größten: 25, 42 oder 38?',
+        inputMode: 'choice' as const,
+        options: ['25', '42', '38'],
+        correctAnswer: '42',
+        hint: 'Vergleiche zuerst die Zehner.',
+      },
+      {
+        id: 'recap-q2',
+        stepId: 'py-02',
+        prompt: '24 + 15 = ?',
+        inputMode: 'number' as const,
+        correctAnswer: '39',
+        hint: 'Erst die Zehner, dann die Einer.',
+      },
+      {
+        id: 'recap-q3',
+        stepId: 'py-03',
+        prompt: '48 − 13 = ?',
+        inputMode: 'number' as const,
+        correctAnswer: '35',
+        hint: 'Ziehe Zehner und Einer getrennt ab.',
+      },
+    ];
+
+    let state = createInitialViceCityState('recap-arena-ui', 'Max');
+    state = evaluateBossRun(state, VICE_DISTRICTS[0].id, 6, BOSS_RUN_LENGTH, 180, 0, monday).updatedState;
+    const onEnterDistrict = vi.fn();
+    const onRetryRecap = vi.fn();
+    const onBackToBoard = vi.fn();
+    const onCompleteRecap = vi.fn((dId, c, t) => evaluateDistrictRecap(state, dId, c, t, monday));
+
+    const view = render(
+      React.createElement(DistrictRecapArena, {
+        targetDistrictId: VICE_DISTRICTS[1].id,
+        questions,
+        studentName: 'Max',
+        calmFx: true,
+        onCompleteRecap,
+        onEnterDistrict,
+        onRetryRecap,
+        onBackToBoard,
+      })
+    );
+
+    // Q1 (choice): Tier-2 py-01 bars are uniform height (56px, abstractMode)
+    const bars = Array.from(view.container.querySelectorAll('div')).filter((el) =>
+      el.getAttribute('style')?.includes('width: 44px')
+    );
+    expect(bars).toHaveLength(3);
+    for (const bar of bars) {
+      expect(bar.getAttribute('style')).toContain('height: 56px');
+    }
+
+    // Wrong choice does not reveal answer or highlight correct option green
+    fireEvent.click(view.getByRole('button', { name: /^1\s*25$/ }));
+    const fb = view.getByTestId('recap-question-feedback').textContent ?? '';
+    expect(fb).not.toContain('42');
+    expect(fb).not.toContain('Richtige Lösung');
+    const unchosenCorrect = view.getByRole('button', { name: /^2\s*42$/ });
+    expect(unchosenCorrect.getAttribute('style') ?? '').not.toMatch(/#00e676|rgb\(0,\s*230,\s*118\)/i);
+
+    fireEvent.click(view.getByRole('button', { name: /Nächste/i }));
+
+    // Q2: wrong numeric answer also hides solution
+    fireEvent.change(view.getByRole('textbox'), { target: { value: '99' } });
+    fireEvent.click(view.getByRole('button', { name: /Check/i }));
+    const fb2 = view.getByTestId('recap-question-feedback').textContent ?? '';
+    expect(fb2).not.toContain('39');
+    expect(fb2).not.toContain('Richtige Lösung');
+    expect(view.getByTestId('vice-scene-py-02').textContent).not.toContain('$39');
+
+    fireEvent.click(view.getByRole('button', { name: /Nächste/i }));
+
+    // Q3: correct -> finishes with 1/3 (fail), 0 Min bonus, practice-only breakdown
+    fireEvent.change(view.getByRole('textbox'), { target: { value: '35' } });
+    fireEvent.click(view.getByRole('button', { name: /Check/i }));
+    fireEvent.click(view.getByRole('button', { name: /Auswertung/i }));
+
+    expect(view.getByTestId('district-recap-result')).toBeTruthy();
+    expect(onCompleteRecap).toHaveBeenCalledWith(VICE_DISTRICTS[1].id, 1, 3);
+    expect(view.getByTestId('district-recap-result').textContent).toContain('NOCH NICHT FREI');
+    expect(view.getByTestId('district-recap-result').textContent).toContain('0 Min');
+    fireEvent.click(view.getByTestId('recap-retry-btn'));
+    expect(onRetryRecap).toHaveBeenCalledWith(VICE_DISTRICTS[1].id);
+    cleanup();
   });
 });

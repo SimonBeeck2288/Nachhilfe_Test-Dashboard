@@ -951,10 +951,10 @@ const RAW_MICRO_STEPS: Array<Omit<MicroStep, 'targetSeconds'>> = [
     generateQuestion: (i): MicroQuestion => {
       const items: Array<{ a: string; b: string; ans: string; alt: string[]; hint: string }> = [
         { a: '1,5', b: '2,3', ans: '3,8', alt: ['3.8', '3,80'], hint: '1 + 2 = 3 und 0,5 + 0,3 = 0,8.' },
-        { a: '2,4', b: '1,6', ans: '4', alt: ['4,0', '4.0'], hint: '2 + 1 = 3 und 0,4 + 0,6 = 1,0 → zusammen 4.' },
+        { a: '2,4', b: '1,6', ans: '4', alt: ['4,0', '4.0'], hint: '2 + 1 = 3 und 0,4 + 0,6 = 1,0 — zähle beides zusammen.' },
         { a: '3,2', b: '2,5', ans: '5,7', alt: ['5.7', '5,70'], hint: '3 + 2 = 5 und 0,2 + 0,5 = 0,7.' },
-        { a: '4,5', b: '1,5', ans: '6', alt: ['6,0', '6.0'], hint: '4,50 € + 1,50 € = 6,00 €.' },
-        { a: '0,8', b: '0,5', ans: '1,3', alt: ['1.3', '1,30'], hint: '80 Cent + 50 Cent = 130 Cent = 1,30 €.' },
+        { a: '4,5', b: '1,5', ans: '6', alt: ['6,0', '6.0'], hint: 'Erst die ganzen Euros (4 + 1), dann 50 Cent + 50 Cent = 1 voller Euro.' },
+        { a: '0,8', b: '0,5', ans: '1,3', alt: ['1.3', '1,30'], hint: '80 Cent + 50 Cent: erst bis 100 Cent (= 1 €) auffüllen, dann den Rest dazu.' },
         { a: '2,7', b: '1,2', ans: '3,9', alt: ['3.9', '3,90'], hint: '2 + 1 = 3 und 0,7 + 0,2 = 0,9.' },
       ];
       const item = pick(items, i);
@@ -1064,7 +1064,7 @@ const RAW_MICRO_STEPS: Array<Omit<MicroStep, 'targetSeconds'>> = [
         { prompt: 'Wie viel sind 25 % von 40 €?', ans: 10, hint: '25 % ist ein Viertel: 40 : 4.' },
         { prompt: 'Wie viel sind 10 % von 60 €?', ans: 6, hint: 'Teile 60 durch 10.' },
         { prompt: 'Wie viel sind 50 % von 120 €?', ans: 60, hint: 'Die Hälfte von 120 ist 120 : 2.' },
-        { prompt: 'Wie viel sind 25 % von 100 €?', ans: 25, hint: '25 von 100 sind genau 25.' },
+        { prompt: 'Wie viel sind 25 % von 100 €?', ans: 25, hint: '25 % ist genau ein Viertel: teile 100 durch 4.' },
       ];
       const item = pick(items, i);
       return {
@@ -1094,7 +1094,7 @@ const RAW_MICRO_STEPS: Array<Omit<MicroStep, 'targetSeconds'>> = [
           prompt: '2 Brötchen kosten 1 €. Wie viel kosten 6 Brötchen? (in €)',
           ans: '3',
           alt: ['3,00', '3.00'],
-          hint: '1 Brötchen kostet 0,50 €. 6 · 0,50 € = 3 € (oder 3-mal so viele Brötchen → 3-mal so teuer).',
+          hint: 'Erst 1 Brötchen (1 € : 2 = 0,50 €), dann mal 6 — oder 3-mal so viele Brötchen → 3-mal so teuer.',
         },
         {
           prompt: '3 Hefte kosten 6 €. Wie viel kosten 5 Hefte? (in €)',

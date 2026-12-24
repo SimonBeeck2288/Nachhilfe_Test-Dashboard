@@ -31,7 +31,9 @@ export function normalizeMicroAnswer(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
+    .replace(/[\u2212\u2013]/g, '-')
     .replace(/\s+/g, '')
+    .replace(/^([+-]?\d+(?:[.,]\d+)?)(?:euro|eur|zehntel)$/, '$1')
     .replace(/€|cm²|cm|kg|g|m|min|°c|°/g, '')
     .replace(/\./g, ',');
 }

@@ -6,9 +6,31 @@ function fmt(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
 }
 
+function buildDecimalAcceptedAnswers(ans: number): string[] {
+  const rounded = Math.round(ans * 100) / 100;
+  const formatted = fmt(rounded);
+  const dotFormatted = formatted.replace(',', '.');
+  const oneDecDot = rounded.toFixed(1);
+  const oneDecComma = oneDecDot.replace('.', ',');
+  const twoDecDot = rounded.toFixed(2);
+  const twoDecComma = twoDecDot.replace('.', ',');
+  if (rounded === 0) {
+    return Array.from(new Set(['0', '0,0', '0.0', '0,00', '0.00']));
+  }
+  return Array.from(
+    new Set([formatted, dotFormatted, oneDecComma, oneDecDot, twoDecComma, twoDecDot])
+  );
+}
+
+function getDecimalPlaces(n: number): number {
+  const s = String(Math.round(Math.abs(n) * 100) / 100);
+  const idx = s.indexOf('.');
+  return idx === -1 ? 0 : s.length - idx - 1;
+}
+
 function parseBinary(prompt: string): { a: number; op: '+' | '−' | '·' | ':'; b: number } | null {
   // Handle negative-in-parens like "-5 + (-3) = ?"
-  const negParen = prompt.match(/(-?\d+(?:,\d+)?)\s*\+\s*\((-\d+(?:,\d+)?)\)/);
+  const negParen = prompt.match(/(-?\d+(?:[.,]\d+)?)\s*\+\s*\((-\d+(?:[.,]\d+)?)\)/);
   if (negParen) {
     return {
       a: Number(negParen[1].replace(',', '.')),
@@ -16,12 +38,14 @@ function parseBinary(prompt: string): { a: number; op: '+' | '−' | '·' | ':';
       b: Number(negParen[2].replace(',', '.')),
     };
   }
-  const m = prompt.match(/(-?\d+(?:,\d+)?)\s*([+−·:])\s*(-?\d+(?:,\d+)?)/);
+  const m = prompt.match(/(-?\d+(?:[.,]\d+)?)(?:\s*([+−·:])\s*|\s+(-)\s+)(-?\d+(?:[.,]\d+)?)/);
   if (!m) return null;
+  const rawOp = m[2] ?? m[3];
+  const op = (rawOp === '-' ? '−' : rawOp) as '+' | '−' | '·' | ':';
   return {
     a: Number(m[1].replace(',', '.')),
-    op: m[2] as '+' | '−' | '·' | ':',
-    b: Number(m[3].replace(',', '.')),
+    op,
+    b: Number(m[4].replace(',', '.')),
   };
 }
 
@@ -59,7 +83,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
             label: 'Schloss 2 · Minus-Zeichen davor',
             prompt: `Es bleiben Schulden — setze das Minus davor:`,
             answer: fmt(result),
-            hint: `Schreibe einfach ein Minus vor die ${fmt(sumAbs)} → ${fmt(result)}.`,
+            hint: `Schreibe einfach ein Minus-Zeichen direkt vor die ${fmt(sumAbs)}.`,
           },
         ],
         whyItWorks: `Stell dir dein Konto vor: Du hast ${fmt(absA)} € Schulden (${fmt(a)}) und machst noch ${fmt(absB)} € Schulden dazu. Schulden plus Schulden werden einfach mehr Schulden → insgesamt ${fmt(result)} €.`,
@@ -84,7 +108,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
               label: 'Schloss 2 · Endstand (noch unter 0?)',
               prompt: `Endstand am Thermometer (mit Minus, falls noch unter 0):`,
               answer: fmt(result),
-              hint: result === 0 ? 'Du landest genau bei 0!' : `Du bist noch ${fmt(Math.abs(result))} unter 0 → ${fmt(result)}.`,
+              hint: result === 0 ? 'Du landest genau beim Nullpunkt — weder Plus noch Minus.' : 'Du bleibst noch unter Null: setze das Minus-Zeichen vor das Ergebnis aus Schloss 1.',
             },
           ],
           whyItWorks: `Du startest bei ${fmt(a)} Grad (unter Null). Wenn es ${fmt(b)} Grad wärmer wird, kommst du näher an die 0 heran — du bleibst aber noch bei ${fmt(result)} Grad.`,
@@ -106,7 +130,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
             label: 'Schloss 2 · Von der 0 ins Plus',
             prompt: `Jetzt von 0 noch ${fmt(rest)} nach oben: 0 + ${fmt(rest)} = ?`,
             answer: fmt(result),
-            hint: `0 plus ${fmt(rest)} ist einfach ${fmt(rest)}.`,
+            hint: 'Ab der 0 gehst du ins Plus — die Zahl bleibt positiv (ohne Minus).',
           },
         ],
         whyItWorks: `Bei ${fmt(a)} + ${fmt(b)} machst du immer kurz Halt bei der 0: Erst brauchst du ${fmt(absA)} Schritte bis zur 0, und die restlichen ${fmt(rest)} Schritte gehst du einfach ins Plus → ${fmt(result)}.`,
@@ -130,7 +154,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
             label: 'Schloss 2 · Unter die 0 gehen',
             prompt: `Von 0 gehst du noch ${fmt(belowZero)} nach unten (Minus davor!):`,
             answer: fmt(result),
-            hint: `Schreibe ein Minus vor die ${fmt(belowZero)} → ${fmt(result)}.`,
+            hint: `Schreibe einfach ein Minus-Zeichen direkt vor das Ergebnis aus Schloss 1 (${fmt(belowZero)}).`,
           },
         ],
         whyItWorks: `Du hast ${fmt(a)} € und gibst ${fmt(b)} € aus. Erst sind deine ${fmt(a)} € weg (0 €), und dann fehlen noch ${fmt(belowZero)} € → Kontostand ${fmt(result)} €.`,
@@ -155,7 +179,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
             label: 'Schloss 2 · Minus davor setzen',
             prompt: `Weil alles unter 0 liegt, setze das Minus davor:`,
             answer: fmt(result),
-            hint: `Minus vor ${fmt(totalDown)} ergibt ${fmt(result)}.`,
+            hint: `Setze einfach ein Minus-Zeichen direkt vor das Ergebnis aus Schloss 1 (${fmt(totalDown)}).`,
           },
         ],
         whyItWorks: `Es sind schon ${fmt(a)} Grad und es wird noch ${fmt(b)} Grad kälter. Auf dem Thermometer rutschst du einfach weiter nach unten → ${fmt(result)} Grad.`,
@@ -168,52 +192,77 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
   // =========================================================================
   if (bin && (!Number.isInteger(bin.a) || !Number.isInteger(bin.b))) {
     const { a, op, b } = bin;
-    const centsA = Math.round(a * 10);
-    const centsB = Math.round(b * 10);
+    const isHundredths = getDecimalPlaces(a) >= 2 || getDecimalPlaces(b) >= 2;
+    const scale = isHundredths ? 100 : 10;
+    const unitLabel = isHundredths ? 'Hundertstel' : 'Zehntel';
+    const coinLabel = isHundredths ? '1-Cent-Münzen' : '10-Cent-Münzen';
+    const titleCoin = isHundredths ? '1-Cent-Stücken' : '10-Cent-Stücken';
+    const shiftWord = isHundredths ? '2 Stellen' : '1 Stelle';
+    const zeroPrefix = isHundredths ? '0,0…' : '0,…';
+    const centsA = Math.round(a * scale);
+    const centsB = Math.round(b * scale);
     if (op === '+') {
       const totalCents = centsA + centsB;
-      const ans = totalCents / 10;
+      const ans = totalCents / scale;
+      const formattedAns = fmt(ans);
+      const isSingleDigitScale10 = !isHundredths && Math.abs(totalCents) > 0 && Math.abs(totalCents) < 10;
       return {
         originalPrompt: prompt,
-        title: 'Komma-Trick: In 10-Cent-Stücken rechnen',
+        title: `Komma-Trick: In ${titleCoin} rechnen`,
         steps: [
           {
-            label: 'Schloss 1 · Kurz ohne Komma zählen',
-            prompt: `Denk dir das Komma weg (${fmt(a)} → ${centsA} Zehntel, ${fmt(b)} → ${centsB} Zehntel): ${centsA} + ${centsB} = ?`,
+            label: 'Schloss 1 · Erst ohne Komma zählen',
+            prompt: `Denk dir das Komma weg (${fmt(a)} → ${centsA}, ${fmt(b)} → ${centsB}): ${centsA} + ${centsB} = ?`,
             answer: String(totalCents),
-            hint: `Zähle einfach ${centsA} + ${centsB} zusammen.`,
+            hint: `Erst ohne Komma rechnen: zähle ${centsA} und ${centsB} als ganze Zahlen zusammen. Das Komma kommt erst in Schloss 2!`,
           },
           {
-            label: 'Schloss 2 · Komma 1 Stelle von rechts setzen',
-            prompt: `Setze bei ${totalCents} das Komma 1 Stelle von rechts:`,
-            answer: fmt(ans),
-            hint: `${totalCents} Zehntel sind genau ${fmt(ans)}.`,
+            label: isSingleDigitScale10
+              ? 'Schloss 2 · Jetzt wieder mit Komma (0,…)'
+              : `Schloss 2 · Komma ${shiftWord} von rechts setzen`,
+            prompt: isSingleDigitScale10
+              ? `Jetzt wieder als Kommazahl (${totalCents} ${unitLabel} → ${zeroPrefix}):`
+              : `Setze bei ${totalCents} das Komma ${shiftWord} von rechts:`,
+            answer: formattedAns,
+            acceptedAnswers: buildDecimalAcceptedAnswers(ans),
+            hint: isSingleDigitScale10
+              ? `Schreibe „0,“ direkt vor die ${totalCents} (mit Komma oder Punkt).`
+              : `Rücke bei ${totalCents} das Komma genau ${shiftWord} von rechts nach links (z. B. 12 → 1,2 oder 20 → 2).`,
           },
         ],
-        whyItWorks: `${fmt(a)} € sind ${centsA} Stück 10-Cent-Münzen und ${fmt(b)} € sind ${centsB} Stück. Zusammen hast du ${totalCents} Zehner-Münzen — und 10 Stück sind immer 1 voller Euro, also ${fmt(ans)} €.`,
+        whyItWorks: `${fmt(a)} € sind ${centsA} Stück ${coinLabel} und ${fmt(b)} € sind ${centsB} Stück. Zusammen hast du ${totalCents} ${isHundredths ? 'Cent-Münzen' : 'Zehner-Münzen'} — und ${scale} Stück sind immer 1 voller Euro, also ${formattedAns} €.`,
       };
     }
     if (op === '−') {
       const diffCents = centsA - centsB;
-      const ans = diffCents / 10;
+      const ans = diffCents / scale;
+      const formattedAns = fmt(ans);
+      const isSingleDigitScale10 = !isHundredths && Math.abs(diffCents) > 0 && Math.abs(diffCents) < 10;
       return {
         originalPrompt: prompt,
-        title: 'Komma-Trick: In 10-Cent-Stücken abziehen',
+        title: `Komma-Trick: In ${titleCoin} abziehen`,
         steps: [
           {
-            label: 'Schloss 1 · Kurz ohne Komma abziehen',
-            prompt: `Denk dir das Komma weg (${centsA} Zehntel − ${centsB} Zehntel): ${centsA} − ${centsB} = ?`,
+            label: 'Schloss 1 · Erst ohne Komma abziehen',
+            prompt: `Denk dir das Komma weg (${fmt(a)} → ${centsA}, ${fmt(b)} → ${centsB}): ${centsA} − ${centsB} = ?`,
             answer: String(diffCents),
-            hint: `Rechne einfach ${centsA} minus ${centsB}.`,
+            hint: `Erst ohne Komma rechnen: ziehe ${centsB} von ${centsA} als ganze Zahlen ab. Das Komma kommt erst in Schloss 2!`,
           },
           {
-            label: 'Schloss 2 · Komma 1 Stelle von rechts setzen',
-            prompt: `Setze bei ${diffCents} das Komma 1 Stelle von rechts:`,
-            answer: fmt(ans),
-            hint: `${diffCents} Zehntel sind genau ${fmt(ans)}.`,
+            label: isSingleDigitScale10
+              ? 'Schloss 2 · Jetzt wieder mit Komma (0,…)'
+              : `Schloss 2 · Komma ${shiftWord} von rechts setzen`,
+            prompt: isSingleDigitScale10
+              ? `Jetzt wieder als Kommazahl (${diffCents} ${unitLabel} → ${zeroPrefix}):`
+              : `Setze bei ${diffCents} das Komma ${shiftWord} von rechts:`,
+            answer: formattedAns,
+            acceptedAnswers: buildDecimalAcceptedAnswers(ans),
+            hint: isSingleDigitScale10
+              ? `Schreibe „0,“ direkt vor die ${diffCents} (mit Komma oder Punkt).`
+              : `Rücke bei ${diffCents} das Komma genau ${shiftWord} von rechts nach links (z. B. 12 → 1,2 oder 20 → 2).`,
           },
         ],
-        whyItWorks: `Wenn du beide Zahlen als 10-Cent-Münzen siehst (${centsA} − ${centsB} = ${diffCents}), fällt das Komma beim Rechnen komplett weg. Am Ende machst du aus ${diffCents} Zehnteln wieder ${fmt(ans)}.`,
+        whyItWorks: `Wenn du beide Zahlen als ${coinLabel} siehst (${centsA} − ${centsB} = ${diffCents}), fällt das Komma beim Rechnen komplett weg. Am Ende machst du aus ${diffCents} ${unitLabel}n wieder ${formattedAns}.`,
       };
     }
   }
@@ -294,10 +343,10 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
     }
     if (toSmoothTen > 0 && remainingOnes > 0) {
       steps.push({
-        label: `Schloss ${steps.length + 1} · Stopp beim glatten Zehner (${smoothTen})`,
+        label: `Schloss ${steps.length + 1} · Stopp beim glatten Zehner`,
         prompt: `${afterTens} − ${toSmoothTen} = ?`,
         answer: String(smoothTen),
-        hint: `Nimm genau die ${toSmoothTen} weg, damit du auf der glatten ${smoothTen} landest.`,
+        hint: `Nimm genau die Einer (${toSmoothTen}) weg, sodass hinten eine 0 steht.`,
       });
       steps.push({
         label: `Schloss ${steps.length + 1} · Restliche ${remainingOnes} abziehen`,
@@ -376,7 +425,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
             label: 'Schloss 3 · Zusammenlegen',
             prompt: `${tensSum} + ${onesSum} = ?`,
             answer: String(ans),
-            hint: `${tensSum} und ${onesSum} ergeben zusammen ${ans}.`,
+            hint: `Lege die ${tensSum} und die ${onesSum} wieder zusammen (Zehner vorne, Einer hinten).`,
           },
         ],
         whyItWorks: `Wie bei 10-Euro-Scheinen (${aTens} + ${bTens} = ${tensSum}) und 1-Euro-Münzen (${aOnes} + ${bOnes} = ${onesSum}): getrennt zählen und am Ende auf einen Haufen legen → ${ans}.`,
@@ -399,16 +448,16 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
           hint: `Hinten bleibt die ${aOnes}, vorne kommen ${bTens / 10} Zehner dazu.`,
         },
         {
-          label: `Schloss 2 · Bis zur glatten ${nextTen} auffüllen`,
+          label: 'Schloss 2 · Bis zum nächsten glatten Zehner auffüllen',
           prompt: `${afterTens} + ${toNextTen} = ?`,
           answer: String(nextTen),
-          hint: `Fülle bis zum nächsten glatten Zehner (${nextTen}) auf.`,
+          hint: `Addiere ${toNextTen} zu ${afterTens}, damit du beim nächsten glatten Zehner (hinten 0) landest.`,
         },
         {
           label: `Schloss 3 · Restliche ${rest} dazu`,
           prompt: `Von ${bOnes} sind ${toNextTen} schon verbraucht → ${nextTen} + ${rest} = ?`,
           answer: String(ans),
-          hint: `${nextTen} plus ${rest} ist einfach ${ans}.`,
+          hint: `Zähle von der glatten ${nextTen} noch ${rest} Schritte nach oben.`,
         },
       ],
       whyItWorks: `Wir teilen ${b} in ${bTens} + ${toNextTen} + ${rest}. Erst auf die glatte ${nextTen} zu springen macht den letzten Schritt (${nextTen} + ${rest}) kinderleicht!`,
@@ -551,7 +600,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
       title: 'Gleichung in 2 Schritten knacken',
       steps: [
         { label: 'Schloss 1 · Quadratzahl abziehen', prompt: `Erst a² allein stellen: ${c2} − ${b2} = ?`, answer: String(a2), hint: `Was auf der linken Seite + ${b2} steht, wird rechts − ${b2}.` },
-        { label: 'Schloss 2 · Wurzel ziehen', prompt: `Welche Zahl mal sich selbst ergibt ${a2}? (√${a2})`, answer: String(a), hint: `Teste im Kopf: ${a} · ${a} = ${a2}.` },
+        { label: 'Schloss 2 · Wurzel ziehen', prompt: `Welche Zahl mal sich selbst ergibt ${a2}? (√${a2})`, answer: String(a), hint: `Probiere Zahlen mal sich selbst im Kopf (z. B. ${a === 2 ? '3·3=9' : '2·2=4'} oder ${a === 5 ? '6·6=36' : '5·5=25'}), bis du ${a2} triffst.` },
       ],
       whyItWorks: `Zuerst schaufelst du a² frei (${c2} − ${b2} = ${a2}). Danach machst du das „hoch 2“ mit der Wurzel wieder rückgängig → a = ${a}.`,
     };
@@ -567,7 +616,7 @@ export function buildTaskBreakdown(question: MicroQuestion, stepId: string): Tas
         prompt: `${question.hint} → Was ist das richtige Ergebnis?`,
         answer: question.correctAnswer,
         acceptedAnswers: question.acceptedAnswers,
-        hint: `Die richtige Lösung lautet: ${question.correctAnswer}.`,
+        hint: 'Lies den Tipp oben noch einmal Schritt für Schritt durch oder hol dir kurz den KI-Coach dazu.',
       },
     ],
     whyItWorks: `${question.hint} Deshalb ist hier ${question.correctAnswer} die sichere Lösung.`,

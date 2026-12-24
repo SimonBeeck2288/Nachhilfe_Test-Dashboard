@@ -1,11 +1,13 @@
 import React from 'react';
 import type { MicroQuestion } from '../../microsteps/types';
 import { getViceMissionMeta } from '../../pythagoras/viceCityData';
+import type { MissionTier } from '../../pythagoras/viceCityTypes';
 import { VisualAidRenderer } from '../microsteps/VisualAidRenderer';
 
 interface ViceMissionSceneProps {
   question: MicroQuestion;
   stepId: string;
+  tier?: MissionTier;
   isSolved?: boolean;
   isCorrect?: boolean;
 }
@@ -98,17 +100,20 @@ const CashStackSvg: React.FC<{
 export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
   question,
   stepId,
+  tier = 1,
   isSolved = false,
   isCorrect = false,
 }) => {
   const effectiveStepId = question.stepId || stepId;
   const meta = getViceMissionMeta(effectiveStepId);
   const nums = extractNumbers(question.prompt);
+  const revealSolution = isSolved && isCorrect;
+  const isAbstract = tier >= 2 && !revealSolution;
 
   const renderSceneBody = () => {
     // 1. If the question already carries a rich geometry/grid visualAid, wrap it in our HUD frame
     if (question.visualAid) {
-      return <VisualAidRenderer aid={question.visualAid} theme="vice" />;
+      return <VisualAidRenderer aid={question.visualAid} theme="vice" abstractMode={isAbstract} />;
     }
 
     switch (effectiveStepId) {
@@ -119,9 +124,9 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
         return (
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: '1.5rem', minHeight: 118, paddingTop: '0.5rem' }}>
             {vals.map((val, idx) => {
-              const heightPx = Math.max(28, Math.round((val / maxVal) * 86));
+              const heightPx = isAbstract ? 56 : Math.max(28, Math.round((val / maxVal) * 86));
               const isPeak = val === maxVal;
-              const barColor = isSolved && isPeak ? '#FFB800' : '#00F0FF';
+              const barColor = revealSolution && isPeak ? '#FFB800' : '#00F0FF';
               return (
                 <div key={idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
                   <span style={{ fontSize: '0.95rem', fontWeight: 900, color: barColor }}>{val}</span>
@@ -154,9 +159,9 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
             <CashStackSvg amount={b} accent="green" label={`$${b}`} />
             <span style={{ fontSize: '1.75rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
             <CashStackSvg
-              amount={isSolved ? sum : Math.max(a, b) + 10}
-              accent={isSolved ? 'gold' : 'dim'}
-              label={isSolved ? `$${sum}` : 'TRESOR: ?'}
+              amount={revealSolution ? sum : Math.max(a, b) + 10}
+              accent={revealSolution ? 'gold' : 'dim'}
+              label={revealSolution ? `$${sum}` : 'TRESOR: ?'}
             />
           </div>
         );
@@ -174,9 +179,9 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
             <CashStackSvg amount={b} accent="pink" label={`-$${b} Cut`} crossed />
             <span style={{ fontSize: '1.75rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
             <CashStackSvg
-              amount={isSolved ? rem : Math.max(10, a - b)}
-              accent={isSolved ? 'green' : 'dim'}
-              label={isSolved ? `$${rem}` : 'REST: ?'}
+              amount={revealSolution ? rem : 36}
+              accent={revealSolution ? 'green' : 'dim'}
+              label={revealSolution ? `$${rem}` : 'REST: ?'}
             />
           </div>
         );
@@ -197,9 +202,9 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
             <CashStackSvg amount={b} accent={isPlus ? 'green' : 'pink'} label={isPlus ? `$${b}` : `-$${b}`} crossed={!isPlus} />
             <span style={{ fontSize: '1.6rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
             <CashStackSvg
-              amount={isSolved ? res : Math.max(10, res)}
-              accent={isSolved ? 'gold' : 'dim'}
-              label={isSolved ? `$${res}` : '?'}
+              amount={revealSolution ? res : 36}
+              accent={revealSolution ? 'gold' : 'dim'}
+              label={revealSolution ? `$${res}` : '?'}
             />
           </div>
         );
@@ -225,8 +230,8 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               {fmtEur(b)}
             </div>
             <span style={{ fontSize: '1.5rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
-            <div style={{ padding: '0.6rem 1rem', borderRadius: '12px', backgroundColor: isSolved ? 'rgba(0, 230, 118, 0.18)' : 'rgba(15, 23, 42, 0.9)', border: `2px solid ${isSolved ? '#00E676' : '#FFB800'}`, fontWeight: 900, color: isSolved ? '#00E676' : '#FFB800' }}>
-              {isSolved ? fmtEur(res) : '?,? €'}
+            <div style={{ padding: '0.6rem 1rem', borderRadius: '12px', backgroundColor: revealSolution ? 'rgba(0, 230, 118, 0.18)' : 'rgba(15, 23, 42, 0.9)', border: `2px solid ${revealSolution ? '#00E676' : '#FFB800'}`, fontWeight: 900, color: revealSolution ? '#00E676' : '#FFB800' }}>
+              {revealSolution ? fmtEur(res) : '?,? €'}
             </div>
           </div>
         );
@@ -238,7 +243,7 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
       case 'vc-mix-2': {
         const signedMatches = question.prompt.match(/-?\d+(?:,\d+)?/g) ?? [];
         const startVal = Number((signedMatches[0] ?? '0').replace(',', '.'));
-        const endVal = isSolved ? Number(question.correctAnswer.replace(',', '.')) : null;
+        const endVal = revealSolution ? Number(question.correctAnswer.replace(',', '.')) : null;
         const marks = [-12, -8, -4, 0, 4, 8];
         const toX = (v: number) => {
           const clamped = Math.max(-14, Math.min(10, v));
@@ -272,16 +277,45 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
         );
       }
 
-      // py-04: Turbo Multiplier — Nitro canisters grid (a rows × b bottles)
+      // py-04: Turbo Multiplier — Nitro canisters grid (Tier 1) or schematic crate (Tier 2+)
       case 'py-04': {
         const rows = Math.min(8, Math.max(1, nums[0] ?? 6));
         const cols = Math.min(8, Math.max(1, nums[1] ?? 4));
+        if (isAbstract) {
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.55rem' }}>
+              <div
+                data-testid="nitro-schematic"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.65rem',
+                  flexWrap: 'wrap',
+                  padding: '0.9rem 1.25rem',
+                  borderRadius: '12px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                  border: '2px dashed rgba(0, 240, 255, 0.55)',
+                  color: '#F8FAFC',
+                  fontWeight: 900,
+                  fontSize: '0.95rem',
+                }}
+              >
+                <span style={{ color: '#00F0FF' }}>{nums[0]} Reihen</span>
+                <span style={{ color: '#94A3B8' }}>×</span>
+                <span style={{ color: '#FF7AC6' }}>{nums[1]} Flaschen</span>
+                <span style={{ color: '#94A3B8' }}>=</span>
+                <span style={{ color: '#FFB800' }}>?</span>
+              </div>
+            </div>
+          );
+        }
         return (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.55rem' }}>
             <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#00F0FF' }}>
-              {nums[0]} Reihen × {nums[1]} Nitro-Flaschen = {isSolved ? nums[0] * nums[1] : '?'}
+              {nums[0]} Reihen × {nums[1]} Nitro-Flaschen = {revealSolution ? nums[0] * nums[1] : '?'}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+            <div data-testid="nitro-grid" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
               {Array.from({ length: rows }).map((_, r) => (
                 <div key={r} style={{ display: 'flex', gap: '6px' }}>
                   {Array.from({ length: cols }).map((__, c) => (
@@ -330,15 +364,15 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
                     minWidth: 50,
                     padding: '0.45rem 0.55rem',
                     borderRadius: '10px',
-                    backgroundColor: isSolved ? 'rgba(0, 230, 118, 0.18)' : 'rgba(15, 23, 42, 0.85)',
-                    border: `1.5px solid ${isSolved ? '#00E676' : '#00F0FF'}`,
+                    backgroundColor: revealSolution ? 'rgba(0, 230, 118, 0.18)' : 'rgba(15, 23, 42, 0.85)',
+                    border: `1.5px solid ${revealSolution ? '#00E676' : '#00F0FF'}`,
                     textAlign: 'center',
                     fontSize: '0.82rem',
                     fontWeight: 800,
-                    color: isSolved ? '#00E676' : '#E2E8F0',
+                    color: revealSolution ? '#00E676' : '#E2E8F0',
                   }}
                 >
-                  {isSolved ? `$${each}` : '?'}
+                  {revealSolution ? `$${each}` : '?'}
                 </div>
               ))}
             </div>
@@ -373,8 +407,8 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
                   }}
                 >
                   <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>{side} · {side}</span>
-                  <span style={{ fontSize: '1.25rem', color: isSolved ? '#00E676' : '#FFB800' }}>
-                    {isSolved ? area : '?'}
+                  <span style={{ fontSize: '1.25rem', color: revealSolution ? '#00E676' : '#FFB800' }}>
+                    {revealSolution ? area : '?'}
                   </span>
                 </div>
                 <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#00F0FF' }}>{side}</span>
@@ -406,7 +440,7 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               }}
             >
               <span style={{ fontSize: '0.75rem', color: '#FDA4AF' }}>{a}²</span>
-              <span style={{ fontSize: '1.05rem', color: '#FFFFFF' }}>{isSolved ? a * a : '?'}</span>
+              <span style={{ fontSize: '1.05rem', color: '#FFFFFF' }}>{revealSolution ? a * a : '?'}</span>
             </div>
             <span style={{ fontSize: '1.4rem', fontWeight: 900, color: '#00F0FF' }}>+</span>
             <div
@@ -424,7 +458,7 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               }}
             >
               <span style={{ fontSize: '0.75rem', color: '#A5F3FC' }}>{b}²</span>
-              <span style={{ fontSize: '1.05rem', color: '#FFFFFF' }}>{isSolved ? b * b : '?'}</span>
+              <span style={{ fontSize: '1.05rem', color: '#FFFFFF' }}>{revealSolution ? b * b : '?'}</span>
             </div>
             <span style={{ fontSize: '1.4rem', fontWeight: 900, color: '#94A3B8' }}>=</span>
             <div
@@ -432,8 +466,8 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
                 width: 92,
                 height: 92,
                 borderRadius: '12px',
-                backgroundColor: isSolved ? 'rgba(0, 230, 118, 0.2)' : 'rgba(15, 23, 42, 0.9)',
-                border: `2px solid ${isSolved ? '#00E676' : '#FFB800'}`,
+                backgroundColor: revealSolution ? 'rgba(0, 230, 118, 0.2)' : 'rgba(15, 23, 42, 0.9)',
+                border: `2px solid ${revealSolution ? '#00E676' : '#FFB800'}`,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -442,8 +476,8 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               }}
             >
               <span style={{ fontSize: '0.7rem', color: '#94A3B8' }}>GESAMT</span>
-              <span style={{ fontSize: '1.25rem', color: isSolved ? '#00E676' : '#FFB800' }}>
-                {isSolved ? sum : '?'}
+              <span style={{ fontSize: '1.25rem', color: revealSolution ? '#00E676' : '#FFB800' }}>
+                {revealSolution ? sum : '?'}
               </span>
             </div>
           </div>
@@ -472,7 +506,7 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               }}
             >
               <span style={{ fontSize: '0.78rem', fontWeight: 900, color: '#00F0FF' }}>
-                {c}² {isSolved ? `(${c * c})` : ''}
+                {c}² {revealSolution ? `(${c * c})` : ''}
               </span>
               <div
                 style={{
@@ -499,13 +533,13 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
                 padding: '0.75rem 1.15rem',
                 borderRadius: '12px',
                 backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                border: `2px solid ${isSolved ? '#00E676' : '#FFB800'}`,
+                border: `2px solid ${revealSolution ? '#00E676' : '#FFB800'}`,
                 fontSize: '1.2rem',
                 fontWeight: 900,
-                color: isSolved ? '#00E676' : '#FFB800',
+                color: revealSolution ? '#00E676' : '#FFB800',
               }}
             >
-              Rest: {isSolved ? diff : '?'}
+              Rest: {revealSolution ? diff : '?'}
             </div>
           </div>
         );
@@ -530,8 +564,8 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
             </svg>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#2DD4BF' }}>KANTENLÄNGE</span>
-              <span style={{ fontSize: '1.45rem', fontWeight: 900, color: isSolved ? '#00E676' : '#FFB800' }}>
-                {isSolved ? root : '?'}
+              <span style={{ fontSize: '1.45rem', fontWeight: 900, color: revealSolution ? '#00E676' : '#FFB800' }}>
+                {revealSolution ? root : '?'}
               </span>
             </div>
           </div>
@@ -549,13 +583,13 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               style={{
                 padding: '0.55rem 0.9rem',
                 borderRadius: '10px',
-                border: `2px solid ${isSolved ? '#00E676' : '#818CF8'}`,
+                border: `2px solid ${revealSolution ? '#00E676' : '#818CF8'}`,
                 backgroundColor: 'rgba(129, 140, 248, 0.16)',
                 fontWeight: 900,
-                color: isSolved ? '#00E676' : '#FFFFFF',
+                color: revealSolution ? '#00E676' : '#FFFFFF',
               }}
             >
-              x = {isSolved ? ans : '?'}
+              x = {revealSolution ? ans : '?'}
             </div>
             <span style={{ fontWeight: 900, color: '#94A3B8' }}>+</span>
             <div
@@ -606,21 +640,21 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
                 color: '#C7D2FE',
               }}
             >
-              1. {c2} − {b2} = {isSolved ? a2 : '?'}
+              1. {c2} − {b2} = {revealSolution ? a2 : '?'}
             </div>
             <span style={{ color: '#00F0FF', fontWeight: 900 }}>→</span>
             <div
               style={{
                 padding: '0.55rem 0.85rem',
                 borderRadius: '10px',
-                backgroundColor: isSolved ? 'rgba(0, 230, 118, 0.16)' : 'rgba(15, 23, 42, 0.9)',
-                border: `1.5px solid ${isSolved ? '#00E676' : '#FFB800'}`,
+                backgroundColor: revealSolution ? 'rgba(0, 230, 118, 0.16)' : 'rgba(15, 23, 42, 0.9)',
+                border: `1.5px solid ${revealSolution ? '#00E676' : '#FFB800'}`,
                 fontSize: '0.84rem',
                 fontWeight: 900,
-                color: isSolved ? '#00E676' : '#FFB800',
+                color: revealSolution ? '#00E676' : '#FFB800',
               }}
             >
-              2. √{isSolved ? a2 : '?'} = {isSolved ? a : '?'}
+              2. √{revealSolution ? a2 : '?'} = {revealSolution ? a : '?'}
             </div>
           </div>
         );
@@ -677,8 +711,8 @@ export const ViceMissionScene: React.FC<ViceMissionSceneProps> = ({
               <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.06em' }}>
                 SIGNAL DECODER (1 NACHKOMMASTELLE)
               </span>
-              <span style={{ fontSize: '1.5rem', fontWeight: 900, color: isSolved ? '#00E676' : '#00F0FF' }}>
-                √{n} ≈ {isSolved ? rounded : '?,?'}
+              <span style={{ fontSize: '1.5rem', fontWeight: 900, color: revealSolution ? '#00E676' : '#00F0FF' }}>
+                √{n} ≈ {revealSolution ? rounded : '?,?'}
               </span>
             </div>
           </div>

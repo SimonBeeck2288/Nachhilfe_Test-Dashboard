@@ -112,6 +112,34 @@
   animation: vicePulseGlow 1.6s ease-in-out infinite;
 }
 
+.vice-daily-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(
+    135deg,
+    rgba(46, 16, 48, 0.96) 0%,
+    rgba(22, 18, 48, 0.96) 52%,
+    rgba(42, 28, 8, 0.94) 100%
+  );
+  border: 2px solid rgba(255, 184, 0, 0.78);
+  box-shadow:
+    0 0 32px rgba(255, 184, 0, 0.22),
+    0 0 18px rgba(255, 46, 147, 0.18),
+    0 18px 40px rgba(2, 6, 23, 0.7);
+}
+
+.vice-fomo-pulse {
+  animation: viceFomoPulse 1.8s ease-in-out infinite;
+}
+
+.vice-instant-burst {
+  background: linear-gradient(135deg, rgba(255, 184, 0, 0.22), rgba(0, 230, 118, 0.18));
+  border: 2px solid #ffb800;
+  box-shadow: 0 0 30px rgba(255, 184, 0, 0.28);
+  animation: vicePopIn 0.28s ease-out;
+}
+
 .vice-art-banner {
   position: relative;
   border-radius: 14px;
@@ -166,6 +194,18 @@
   }
 }
 
+@keyframes viceFomoPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(255, 46, 147, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(255, 184, 0, 0.65);
+    transform: scale(1.02);
+  }
+}
+
 /* CALM FX MODE: disables all neon glows, gradients flashes, and animations */
 .vice-city-shell.calm-fx {
   background-image: none;
@@ -178,7 +218,10 @@
 .vice-city-shell.calm-fx .vice-btn-primary,
 .vice-city-shell.calm-fx .vice-btn-cyan,
 .vice-city-shell.calm-fx .vice-mission-passed-banner,
-.vice-city-shell.calm-fx .vice-combo-badge {
+.vice-city-shell.calm-fx .vice-combo-badge,
+.vice-city-shell.calm-fx .vice-daily-hero-card,
+.vice-city-shell.calm-fx .vice-fomo-pulse,
+.vice-city-shell.calm-fx .vice-instant-burst {
   box-shadow: none !important;
   animation: none !important;
   transition: none !important;
